@@ -987,7 +987,7 @@ th{background:#edf2f6}
 
     <div><label>Ledger Name</label><input id="newLedgerName" placeholder="जैसे बिजली खर्च"></div>
 
-    <div><label>Group</label><select id="newLedgerGroup"><option>Cash-in-Hand</option><option>Bank Accounts</option><option>Sundry Debtors</option><option>Sundry Creditors</option><option>Sales Accounts</option><option>Purchase Accounts</option><option>Direct Expenses</option><option>Indirect Expenses</option><option>Direct Incomes</option><option>Indirect Incomes</option><option>Capital Account</option><option>Fixed Assets</option><option>Current Assets</option><option>Loans (Liability)</option></select></div>
+    <div><label>Group</label><select id="newLedgerGroup"><option>Cash-in-Hand</option><option>Bank Accounts</option><option>Sundry Debtors</option><option>Sundry Creditors</option><option>Sales Accounts</option><option>Purchase Accounts</option><option>Direct Expenses</option><option>Indirect Expenses</option><option>Direct Incomes</option><option>Indirect Incomes</option><option>Capital Account</option><option>Fixed Assets</option><option>Current Assets</option><option>Loans (Liability)</option><option>Suspense Account</option></select></div>
 
     <div><button id="addLedger" class="green">Ledger बनाएं</button></div>
 
@@ -2103,7 +2103,9 @@ const DEFAULT_LEDGERS=[
 
   ["Sundry Creditors", "Sundry Creditors", "liability"],["Capital", "Capital Account", "capital"],
 
-  ["Stock", "Current Assets", "asset"]
+  ["Stock", "Current Assets", "asset"],
+
+  ["Suspense A/c", "Suspense Account", "suspense"]
 
 ];
 
@@ -2236,7 +2238,7 @@ $("vType").addEventListener("change",()=>{if($("vType").value!=="Payment"&&$("vM
 updateVoucherCardField();
 $("saveVoucher").onclick=saveDoubleEntryVoucher;
 
-$("addLedger").onclick=async()=>{const name=$("newLedgerName").value.trim(),group=$("newLedgerGroup").value;if(!name){say("Ledger का नाम भरें।",true);return}if(ledgers.some(l=>l.name.toLowerCase()===name.toLowerCase())){say("इस नाम का Ledger पहले से है।",true);return}const nature=/Income|Sales/.test(group)?"income":/Expense|Purchase/.test(group)?"expense":/Creditors|Liability/.test(group)?"liability":/Capital/.test(group)?"capital":"asset";try{const id="ledger_"+Date.now();await setDoc(doc(db,"ledgers",id),{name,group,nature,system:false,createdAt:serverTimestamp()});$("newLedgerName").value="";await load();say("नया Ledger बन गया।")}catch(e){say("Ledger सेव नहीं हुआ: "+e.message,true)}};
+$("addLedger").onclick=async()=>{const name=$("newLedgerName").value.trim(),group=$("newLedgerGroup").value;if(!name){say("Ledger का नाम भरें।",true);return}if(ledgers.some(l=>l.name.toLowerCase()===name.toLowerCase())){say("इस नाम का Ledger पहले से है।",true);return}const nature=/Suspense/.test(group)?"suspense":/Income|Sales/.test(group)?"income":/Expense|Purchase/.test(group)?"expense":/Creditors|Liability/.test(group)?"liability":/Capital/.test(group)?"capital":"asset";try{const id="ledger_"+Date.now();await setDoc(doc(db,"ledgers",id),{name,group,nature,system:false,createdAt:serverTimestamp()});$("newLedgerName").value="";await load();say("नया Ledger बन गया।")}catch(e){say("Ledger सेव नहीं हुआ: "+e.message,true)}};
 
 
 
