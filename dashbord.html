@@ -718,6 +718,7 @@ th{background:#edf2f6}
 
       <button type="button" class="app-filter active" data-app-filter="Pending">⏳ Pending <b id="appCountPending">0</b></button>
 
+      <button type="button" class="app-filter" data-app-filter="Approved">✅ Approved <b id="appCountApproved">0</b></button>
       <button type="button" class="app-filter" data-app-filter="In Progress">🛠️ Working <b id="appCountProgress">0</b></button>
 
       <button type="button" class="app-filter" data-app-filter="Completed">✅ Completed <b id="appCountCompleted">0</b></button>
@@ -1441,16 +1442,40 @@ const registrationDb=getFirestore(registrationApp);
 
 const month=()=>{let d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 const LIBRARY_MONTHLY_FEE=200;
+function libraryAddMonths(dateString,months){
+  const [y,m,d]=String(dateString||"").split("-").map(Number);if(!y||!m||!d)return "";
+  const first=new Date(Date.UTC(y,m-1+months,1));
+  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  return first.getUTCFullYear()+"-"+String(first.getUTCMonth()+1).padStart(2,"0")+"-"+String(Math.min(d,last)).padStart(2,"0");
+}
+function libraryJoiningDate(student){return student.joiningDate||(student.createdAt?.seconds?new Date(student.createdAt.seconds*1000).toISOString().slice(0,10):"")}
+// फीस तभी बनेगी जब Joining Date से पूरा महीना पूरा हो जाए (मासिक Anniversary पर)।
 function libraryMonthsDue(student){
-  const raw=student.joiningDate||(student.createdAt?.seconds?new Date(student.createdAt.seconds*1000).toISOString().slice(0,10):"");
-  if(!raw)return 0;
-  const [y,m]=raw.split("-").map(Number),now=new Date();
-  if(!y||!m)return 0;
-  const start=y*12+(m-1),end=now.getFullYear()*12+now.getMonth();
-  return Math.max(0,end-start+1);
+  const raw=libraryJoiningDate(student),today=dateKey();if(!raw||raw>today)return 0;
+  let completed=0;while(completed<1200&&libraryAddMonths(raw,completed+1)<=today)completed++;
+  return completed;
 }
 function libraryPaidTotal(studentId){return allFees.filter(p=>p.studentId===studentId).reduce((sum,p)=>sum+Number(p.amount||0),0)}
 function libraryFeeDue(student){return Math.max(0,libraryMonthsDue(student)*LIBRARY_MONTHLY_FEE-libraryPaidTotal(student.id))}
+function libraryNextFeeDueDate(student){const joined=libraryJoiningDate(student);if(!joined)return "";const covered=Math.floor(libraryPaidTotal(student.id)/LIBRARY_MONTHLY_FEE);return libraryAddMonths(joined,covered+1)}
+function isLibraryPlanApplication(order){const name=String(order?.serviceName||"").toLowerCase();return name.includes("library")||name.includes("लाइब्रेरी")||name.includes("लाइब्रेरी प्लान")||order?.serviceType==="library_plan"}
+async function ensureLibraryStudentFromApplication(order,applicationId){
+  if(!isLibraryPlanApplication(order))return false;
+  const data=order.formData||{};
+  const name=String(data.applicantName||data.customerName||order.customerName||"").trim();
+  const phone=String(order.customerPhone||order.mobile||data.mobile||data.phone||"").trim();
+  if(!name||!phone)throw new Error("Library Plan approve करने के लिए विद्यार्थी का नाम और मोबाइल नंबर जरूरी है।");
+  const studentId="serviceApp_"+applicationId,studentRef=doc(db,"students",studentId);
+  const existing=await getDoc(studentRef);
+  if(existing.exists())return true;
+  await setDoc(studentRef,{
+    name,phone,monthlyFee:LIBRARY_MONTHLY_FEE,joiningDate:dateKey(),active:true,
+    source:"customer_library_plan",sourceApplicationId:applicationId,
+    customerUid:order.customerUid||"",planName:order.serviceName||"Library Plan",
+    createdAt:serverTimestamp(),approvedAt:serverTimestamp()
+  });
+  return true;
+}
 
 const dateKey=()=>{let d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 
@@ -3718,11 +3743,11 @@ function renderServiceAdmin(){
 
  $('adminOutstandingOrderRows').innerHTML=unpaidOrders.slice().sort((a,b)=>String(b.createdDate||'').localeCompare(String(a.createdDate||''))).map(a=>`<tr><td><b>${esc(a.applicationNo||'-')}</b></td><td>${esc(a.customerName||'-')}<br><small>${esc(a.customerPhone||a.mobile||'')}</small></td><td>${esc(a.serviceName||'-')}</td><td>${esc(a.createdDate||'-')}</td><td><b>${money(a.serviceFee||0)}</b></td><td>${esc(a.paymentStatus||'Payment Pending')}</td><td>${esc(a.paymentReference||'—')}</td></tr>`).join('')||'<tr><td colspan="7">कोई बकाया Order नहीं है।</td></tr>';
 
- const counts={Pending:0,'In Progress':0,Completed:0,Rejected:0};
+ const counts={Pending:0,Approved:0,'In Progress':0,Completed:0,Rejected:0};
 
  serviceApplications.forEach(a=>{const st=a.status||'Pending';if(counts[st]!==undefined)counts[st]++});
 
- $('appCountPending').textContent=counts.Pending;$('appCountProgress').textContent=counts['In Progress'];$('appCountCompleted').textContent=counts.Completed;$('appCountRejected').textContent=counts.Rejected;$('appCountAll').textContent=serviceApplications.length;
+ $('appCountPending').textContent=counts.Pending;$('appCountApproved').textContent=counts.Approved;$('appCountProgress').textContent=counts['In Progress'];$('appCountCompleted').textContent=counts.Completed;$('appCountRejected').textContent=counts.Rejected;$('appCountAll').textContent=serviceApplications.length;
 
  document.querySelectorAll('[data-app-filter]').forEach(b=>b.classList.toggle('active',b.dataset.appFilter===currentApplicationFilter));
 
@@ -3796,7 +3821,7 @@ async function showApplicationDetail(id){
 
  if(images.length)documentHtml=images.join('');
 
- $('applicationDetailBody').innerHTML=`<div class="app-detail-grid">${detail||'<div class="app-detail">कोई अतिरिक्त विवरण उपलब्ध नहीं है।</div>'}</div><h3>📎 ग्राहक के दस्तावेज़</h3><div class="app-docs">${documentHtml}</div><div class="app-action-panel"><h3>कार्यवाही / Work Status बदलें</h3><div class="row"><div><label>Work Status</label><select id="detailAppStatus"><option>Pending</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></div><div><label>Payment Status</label><select id="detailAppPayment"><option>Payment Pending</option><option>Verification Pending</option><option>Paid</option><option>Not Required</option><option>Refunded</option></select></div><div><label>Admin Remark / Reject Reason</label><input id="detailAppRemark" maxlength="500" placeholder="Reject करने पर कारण लिखें"></div></div><button class="green" id="saveDetailApp" data-app-save-detail="${a.id}">Status और Remark सेव करें</button><h3>Status History</h3><div>${(a.statusHistory||[]).map(h=>`<p class="muted">${esc(h.status||'')} • ${esc(h.at||'')} • ${esc(h.by||'')}</p>`).join('')||'<p class="muted">पुराने आवेदन की Status History उपलब्ध नहीं है।</p>'}</div></div>`;
+ $('applicationDetailBody').innerHTML=`<div class="app-detail-grid">${detail||'<div class="app-detail">कोई अतिरिक्त विवरण उपलब्ध नहीं है।</div>'}</div><h3>📎 ग्राहक के दस्तावेज़</h3><div class="app-docs">${documentHtml}</div><div class="app-action-panel"><h3>कार्यवाही / Work Status बदलें</h3><div class="row"><div><label>Work Status</label><select id="detailAppStatus"><option>Pending</option><option>Approved</option><option>In Progress</option><option>Completed</option><option>Rejected</option></select></div><div><label>Payment Status</label><select id="detailAppPayment"><option>Payment Pending</option><option>Verification Pending</option><option>Paid</option><option>Not Required</option><option>Refunded</option></select></div><div><label>Admin Remark / Reject Reason</label><input id="detailAppRemark" maxlength="500" placeholder="Reject करने पर कारण लिखें"></div></div><button class="green" id="saveDetailApp" data-app-save-detail="${a.id}">Status और Remark सेव करें</button><h3>Status History</h3><div>${(a.statusHistory||[]).map(h=>`<p class="muted">${esc(h.status||'')} • ${esc(h.at||'')} • ${esc(h.by||'')}</p>`).join('')||'<p class="muted">पुराने आवेदन की Status History उपलब्ध नहीं है।</p>'}</div></div>`;
 
  $('detailAppStatus').value=a.status||'Pending';$('detailAppPayment').value=a.paymentStatus||'Payment Pending';$('detailAppRemark').value=a.adminRemark||'';
 
@@ -3842,6 +3867,13 @@ document.addEventListener('click',async e=>{
 
  const go=e.target.closest('[data-planner-go]');if(go){document.querySelector('[data-target=\"'+go.dataset.plannerGo+'\"]')?.click()}
 
+ const appGo=e.target.closest('[data-planner-app]');if(appGo){
+   document.querySelector('[data-target="applicationAdmin"]')?.click();
+   const appId=appGo.dataset.plannerApp;
+   const app=serviceApplications.find(x=>x.id===appId);
+   if(app){currentApplicationFilter='All';renderServiceAdmin();setTimeout(()=>showApplicationDetail(appId),0);}
+ }
+
  const done=e.target.closest('[data-planner-done]');
 
  if(done){try{await updateDoc(doc(db,'plannerTasks',done.dataset.plannerDone),{status:'done',completedAt:serverTimestamp(),updatedAt:serverTimestamp()});await load();say('कार्य पूरा हुआ। Reminder बंद कर दिया गया।')}catch(err){say('कार्य अपडेट नहीं हुआ: '+err.message,true)}}
@@ -3864,7 +3896,7 @@ function renderDailyPlanner(){
 
  const automatic=[];
 
- students.filter(s=>s.active!==false&&libraryFeeDue(s)>0).forEach(s=>automatic.push({key:'fee_'+s.id,title:'Library Fee जमा करें — '+(s.name||'विद्यार्थी'),note:'कुल बकाया फीस: '+money(libraryFeeDue(s))+' (₹200 प्रति माह)',dueDate:s.feeDueDate||'',priority:'urgent',kind:'fee',target:'library',phone:s.phone,auto:true}));
+ students.filter(s=>s.active!==false&&libraryFeeDue(s)>0).forEach(s=>automatic.push({key:'fee_'+s.id,title:'Library Fee जमा करें — '+(s.name||'विद्यार्थी'),note:'पूरे हुए महीने: '+libraryMonthsDue(s)+' • बकाया: '+money(libraryFeeDue(s))+' (₹200 प्रति माह)',dueDate:libraryNextFeeDueDate(s),priority:'urgent',kind:'fee',target:'library',phone:s.phone,auto:true}));
 
  customers.forEach(c=>{
 
@@ -3880,7 +3912,7 @@ function renderDailyPlanner(){
 
  });
 
- serviceApplications.filter(a=>!['Completed','Rejected'].includes(a.status||'Pending')).forEach(a=>automatic.push({key:'app_'+a.id,title:'Pending Application — '+(a.applicationNo||a.serviceName||'आवेदन'),note:(a.customerName||'ग्राहक')+' • '+(a.serviceName||'Service')+' • '+(a.status||'Pending'),dueDate:a.createdDate||'',priority:'normal',kind:'application',target:'applicationAdmin',auto:true}));
+ serviceApplications.filter(a=>!['Completed','Rejected'].includes(a.status||'Pending')).forEach(a=>automatic.push({key:'app_'+a.id,title:'नया आवेदन आया है — '+(a.applicationNo||a.serviceName||'आवेदन'),note:(a.customerName||'ग्राहक')+' • '+(a.serviceName||'Service')+' • स्थिति: '+(a.status||'Pending')+' • '+(a.paymentStatus||'Payment Pending'),dueDate:a.createdDate||'',priority:'urgent',kind:'application',appId:a.id,target:'applicationAdmin',auto:true}));
 
  const manual=plannerTasks.map(t=>({...t,auto:false}));
 
@@ -3914,7 +3946,8 @@ function renderDailyPlanner(){
 
    const status=t.status==='done'?'<span class="planner-tag">पूरा हुआ</span>':overdue?'<span class="planner-tag urgent">Overdue</span>':'<span class="planner-tag">बाकी</span>';
 
-   const action=t.auto?`<button class="secondary" data-planner-go="${esc(t.target)}">खोलें</button>`:t.status==='done'?`<button class="secondary" data-planner-reopen="${esc(t.id)}">दोबारा खोलें</button>`:`<button class="green" data-planner-done="${esc(t.id)}">काम पूरा</button><button class="red" data-planner-delete="${esc(t.id)}">हटाएँ</button>`;
+   const feeReminder=t.kind==='fee'&&t.phone?`<a target="_blank" rel="noopener" href="${wa(t.phone,`नमस्ते ${t.title.replace('Library Fee जमा करें — ','')}, आपकी Technical Library की फीस ₹200 प्रति पूरा महीना के हिसाब से बकाया ${t.note} है। कृपया फीस जमा करें। धन्यवाद।`)}"><button class="green" type="button">WhatsApp Reminder</button></a>`:'';
+   const action=t.kind==='application'?`<button class="green" data-planner-app="${esc(t.appId)}">आवेदन देखें</button>`:t.auto?`${feeReminder}<button class="secondary" data-planner-go="${esc(t.target)}">खोलें</button>`:t.status==='done'?`<button class="secondary" data-planner-reopen="${esc(t.id)}">दोबारा खोलें</button>`:`<button class="green" data-planner-done="${esc(t.id)}">काम पूरा</button><button class="red" data-planner-delete="${esc(t.id)}">हटाएँ</button>`;
 
    return `<div class="planner-task ${t.status==='done'?'done':''}"><div class="planner-task-main"><div class="planner-task-title">${esc(t.title)}</div><div class="planner-task-meta">${esc(t.note||'')}<br>${esc(dueLabel)} ${t.time?'• समय: '+esc(t.time):''}</div><div>${tag}${priority}${status}</div></div><div class="planner-task-actions">${action}</div></div>`;
 
@@ -3993,6 +4026,11 @@ document.addEventListener('click',async e=>{
   if(nextStatus==='Rejected'&&!remark){say('Reject करने का कारण लिखना जरूरी है।',true);$('detailAppRemark').focus();return}
 
   try{
+
+   if(nextStatus==='Approved'){
+    const added=await ensureLibraryStudentFromApplication(order,id);
+    if(added)say('Library Plan approve हो गया और विद्यार्थी Library Student सूची में जोड़ दिया गया। Joining Date आज की सेव हुई।');
+   }
 
    if(nextPayment==='Paid'&&!['Paid','Not Required'].includes(order.paymentStatus||'Payment Pending')){
 
