@@ -923,7 +923,7 @@ th{background:#edf2f6}
 
   <div class="card"><h3>▣ Bank Book</h3><p class="muted">UPI, Bank Transfer और Card/POS को Bank transactions माना जाता है। Cash जमा करने पर Bank Book में Receipt दिखाई देती है।</p>
 
-    <div class="accounting-kpis"><div class="accounting-kpi"><small>Bank Receipts</small><b id="bankBookIn">₹0</b></div><div class="accounting-kpi"><small>Bank Payments</small><b id="bankBookOut">₹0</b></div><div class="accounting-kpi"><small>Closing Bank</small><b id="bankBookClosing">₹0</b></div></div>
+    <div class="accounting-kpis"><div class="accounting-kpi"><small>Bank Receipts (Selected Period)</small><b id="bankBookIn">₹0</b></div><div class="accounting-kpi"><small>Bank Payments (Selected Period)</small><b id="bankBookOut">₹0</b></div><div class="accounting-kpi"><small>Opening Balance</small><b id="bankBookOpening">₹0</b></div><div class="accounting-kpi"><small>Closing Bank (All Transactions)</small><b id="bankBookClosing">₹0</b></div></div>
 
     <div class="row"><div><label>तारीख से</label><input type="date" id="bankFrom"></div><div><label>तारीख तक</label><input type="date" id="bankTo"></div><div><button id="filterBankBook">Filter</button></div><div><button class="secondary" id="printBankBook">Print Bank Book</button></div></div>
 
@@ -2200,6 +2200,19 @@ function ledgerPostingRows(){
   loans.forEach(x=>{const a=Number(x.principal||0),mode=x.disbursementMode||"cash";if(a>0){rows.push({date:x.startDate||"",type:"Loan Disbursement",particulars:(x.name||"Person")+" — Loan दिया",ledger:"Loans Receivable",debit:a,credit:0,mode});rows.push({date:x.startDate||"",type:"Loan Disbursement",particulars:(x.name||"Person")+" — Loan दिया",ledger:cashOrBank(mode),debit:0,credit:a,mode})}});
   loanTransactions.forEach(x=>{const a=Number(x.amount||0),mode=x.receiptMode||"cash",loan=loans.find(l=>l.id===x.loanId);if(a>0){rows.push({date:x.date||"",type:"Loan Receipt",particulars:(loan?.name||"Person")+" — Loan वापसी",ledger:cashOrBank(mode),debit:a,credit:0,mode});rows.push({date:x.date||"",type:"Loan Receipt",particulars:(loan?.name||"Person")+" — Loan वापसी",ledger:"Loans Receivable",debit:0,credit:a,mode})}});
 
+  // Credit Card Bill Payment: card liability घटेगी और भुगतान वाला Cash/Bank घटेगा.
+  creditCardBillPayments.forEach(x=>{
+    const amount=Number(x.amount||0);
+    const card=creditCards.find(c=>c.id===x.cardId);
+    if(!Number.isFinite(amount)||amount<=0||!card)return;
+    const rawMode=String(x.mode||"Bank").toLowerCase();
+    const sourceLedger=rawMode==="cash"?"Cash":"Bank"; // UPI भी Bank में गिना जाएगा.
+    const cardLedger=ccVoucherLedgerName(card);
+    const label=x.cardLabel||ccCardLabel(card);
+    rows.push({date:x.date||"",type:"Credit Card Bill Payment",particulars:label+" Bill Paid",ledger:cardLedger,debit:amount,credit:0,mode:rawMode});
+    rows.push({date:x.date||"",type:"Credit Card Bill Payment",particulars:label+" Bill Payment",ledger:sourceLedger,debit:0,credit:amount,mode:rawMode});
+  });
+
   return rows;
 
 }
@@ -2207,6 +2220,12 @@ function ledgerPostingRows(){
 function accountBalances(){
 
   const balances=new Map(ledgers.map(l=>[l.name,{ledger:l,debit:0,credit:0}]));
+
+  // Credit card ledgers को Liability के रूप में Trial Balance / Balance Sheet में दिखाएँ.
+  creditCards.forEach(card=>{
+    const name=ccVoucherLedgerName(card);
+    if(!balances.has(name))balances.set(name,{ledger:{name,group:"Credit Card Liability",nature:"liability"},debit:0,credit:0});
+  });
 
   ledgerPostingRows().forEach(r=>{if(!balances.has(r.ledger))balances.set(r.ledger,{ledger:{name:r.ledger,group:"Unclassified",nature:"unknown"},debit:0,credit:0});const b=balances.get(r.ledger);b.debit+=r.debit;b.credit+=r.credit});
 
@@ -2296,6 +2315,11 @@ function buildDayBook(){
 
   cashTransactions.forEach(x=>rows.push({date:x.dateKey||"",type:x.type==="bank_deposit"?"Contra / Bank Deposit":"Expense",particulars:x.note||x.bankName||"Cash Transaction",out:Number(x.amount||0),in:0,mode:x.type==="bank_deposit"?"Cash to Bank":"cash"}));
 
+  creditCardBillPayments.forEach(x=>{
+    const card=creditCards.find(c=>c.id===x.cardId);
+    if(Number(x.amount||0)>0)rows.push({date:x.date||"",type:"Credit Card Bill Payment",particulars:(card?ccCardLabel(card):x.cardLabel||"Credit Card")+" Bill Payment",out:Number(x.amount||0),in:0,mode:x.mode||"Bank"});
+  });
+
   partyPayments.forEach(x=>rows.push({date:x.dateKey||"",type:"Party Payment",particulars:x.partyName||"Party",out:Number(x.amount||0),in:0,mode:x.paymentMode||"-"}));
 
   rows.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -2333,6 +2357,17 @@ function buildBookEntries(book){
   // Loan repayments received increase the selected Cash/Bank balance.
   loanTransactions.forEach(x=>{if(matches(x.receiptMode||"cash")){const amount=Number(x.amount||0);if(amount)rows.push({date:x.date||"",particulars:(loans.find(l=>l.id===x.loanId)?.name||"Loan")+" — Loan वापसी",voucher:"Loan Receipt",debit:amount,credit:0})}});
 
+  // Credit card bill payment को उसी source account की Book में payment दिखाएँ.
+  creditCardBillPayments.forEach(x=>{
+    const amount=Number(x.amount||0);
+    const mode=String(x.mode||"Bank").toLowerCase();
+    const isCash=mode==="cash";
+    if(amount>0 && (isBank?!isCash:isCash)){
+      const card=creditCards.find(c=>c.id===x.cardId);
+      rows.push({date:x.date||"",particulars:(card?ccCardLabel(card):x.cardLabel||"Credit Card")+" Bill Payment",voucher:"Credit Card Bill Payment",debit:0,credit:amount});
+    }
+  });
+
   cashTransactions.forEach(x=>{
 
     const amount=Number(x.amount||0);if(!amount)return;
@@ -2351,17 +2386,45 @@ function buildBookEntries(book){
 
 function renderBook(book){
 
-  const prefix=book==="bank"?"bank":"cash",from=$(prefix+"From")?.value||"",to=$(prefix+"To")?.value||"";
+  const prefix=book==="bank"?"bank":"cash";
+  const from=$(prefix+"From")?.value||"",to=$(prefix+"To")?.value||"";
 
-  const rows=buildBookEntries(book),filtered=rows.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to));
+  // सभी transactions से पूरे खाते का Closing Balance निकालें।
+  // Date Filter केवल चुनी हुई अवधि की rows और receipts/payments पर लागू होगा।
+  const rows=buildBookEntries(book);
+  const filtered=rows.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to));
 
-  let bal=0,ins=0,outs=0;
+  let opening=0,bal=0,ins=0,outs=0;
 
-  const html=filtered.map(x=>{bal+=x.debit-x.credit;ins+=x.debit;outs+=x.credit;return `<tr><td>${esc(x.date||"-")}</td><td>${esc(x.particulars)}</td><td>${esc(x.voucher)}</td><td>${x.debit?money(x.debit):"-"}</td><td>${x.credit?money(x.credit):"-"}</td><td><b>${money(bal)}</b></td></tr>`}).join("");
+  if(book==="bank"){
+    // चुनी हुई अवधि से पहले की सभी entries Opening Balance बनेंगी।
+    opening=from
+      ? rows.filter(x=>x.date<from).reduce((sum,x)=>sum+Number(x.debit||0)-Number(x.credit||0),0)
+      : 0;
+    bal=opening;
+  }
+
+  const html=filtered.map(x=>{
+    bal+=Number(x.debit||0)-Number(x.credit||0);
+    ins+=Number(x.debit||0);
+    outs+=Number(x.credit||0);
+    return `<tr><td>${esc(x.date||"-")}</td><td>${esc(x.particulars)}</td><td>${esc(x.voucher)}</td><td>${x.debit?money(x.debit):"-"}</td><td>${x.credit?money(x.credit):"-"}</td><td><b>${money(bal)}</b></td></tr>`;
+  }).join("");
 
   $(prefix+"BookRows").innerHTML=html||'<tr><td colspan="6">इस अवधि में कोई लेन-देन नहीं है।</td></tr>';
 
-  $(prefix+"BookIn").textContent=money(ins);$(prefix+"BookOut").textContent=money(outs);$(prefix+"BookClosing").textContent=money(bal);
+  $(prefix+"BookIn").textContent=money(ins);
+  $(prefix+"BookOut").textContent=money(outs);
+
+  if(book==="bank"){
+    // Closing Bank हमेशा सभी dates की सभी entries से निकलेगा; filter से नहीं बदलेगा।
+    const closing=rows.reduce((sum,x)=>sum+Number(x.debit||0)-Number(x.credit||0),0);
+    const openingEl=$("bankBookOpening");
+    if(openingEl)openingEl.textContent=money(opening);
+    $("bankBookClosing").textContent=money(closing);
+  }else{
+    $("cashBookClosing").textContent=money(bal);
+  }
 
 }
 
