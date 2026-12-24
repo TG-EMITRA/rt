@@ -935,7 +935,7 @@ th{background:#edf2f6}
 
 <section id="ledgerbook" class="section hidden">
 
-  <div class="card"><h3>📚 Ledger Summary / Account Balances</h3><p class="muted">यह सारांश उपलब्ध रिकॉर्ड से निकाला जाता है। Customer-wise और Supplier-wise विस्तृत लेजर Customer/Supplier Ledger स्क्रीन में उपलब्ध है।</p>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>📚 Ledger Summary / Account Balances</h3><button type="button" class="green" id="exportLedgerSummaryExcel">📥 Ledger Excel Export</button></div><p class="muted">यह सारांश उपलब्ध रिकॉर्ड से निकाला जाता है। Customer-wise और Supplier-wise विस्तृत लेजर Customer/Supplier Ledger स्क्रीन में उपलब्ध है।</p>
 
     <div class="tablewrap"><table class="accounting-table"><thead><tr><th>Ledger Name</th><th>Group</th><th>Debit Balance</th><th>Credit Balance</th><th>Net Balance</th></tr></thead><tbody id="ledgerSummaryRows"></tbody></table></div>
 
@@ -1116,7 +1116,7 @@ th{background:#edf2f6}
 
       <div class="row" style="justify-content:flex-end;margin-bottom:8px">
 
-        <button type="button" class="secondary" id="printAdvLedger">🖨️ Print / PDF Export</button>
+        <button type="button" class="green" id="exportAdvLedgerExcel">📥 Excel Export</button> <button type="button" class="secondary" id="printAdvLedger">🖨️ Print / PDF Export</button>
 
       </div>
 
@@ -1234,7 +1234,7 @@ th{background:#edf2f6}
 
   <p class="muted">Loyalty नियम: हर ₹500 की पात्र शुद्ध बिक्री पर 1 पॉइंट; 1 पॉइंट = ₹2; कम से कम 50 पॉइंट Redeem किए जा सकते हैं। पॉइंट केवल Customer Account वाली बिक्री पर मिलेंगे।</p></div>
 
-  <div class="card"><h3>📋 बिक्री रिकॉर्ड</h3><div class="tablewrap"><table><thead><tr><th>तारीख</th><th>सामान</th><th>Qty</th><th>Rate</th><th>Total</th><th>ग्राहक</th><th>Mode</th></tr></thead><tbody id="saleRows"></tbody></table></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>📋 बिक्री रिकॉर्ड</h3><button type="button" class="green" id="exportSalesExcel">📥 Sales Excel Export</button></div><div class="muted">Excel में सभी तारीखों की बिक्री डाउनलोड होगी।</div><div class="tablewrap"><table><thead><tr><th>तारीख</th><th>सामान</th><th>Qty</th><th>Rate</th><th>Total</th><th>ग्राहक</th><th>Mode</th></tr></thead><tbody id="saleRows"></tbody></table></div></div>
 
 </section>
 
@@ -1260,7 +1260,7 @@ th{background:#edf2f6}
 
   </div><p class="muted">कुल खरीद = Quantity × प्रति सामान खरीद कीमत। Credit खरीद से Cash/Bank balance तुरंत कम नहीं होगा।</p></div>
 
-  <div class="card"><h3>📋 खरीद रिकॉर्ड</h3><div class="tablewrap"><table><thead><tr><th>तारीख</th><th>सामान</th><th>Qty</th><th>Rate</th><th>Total</th><th>Supplier</th><th>Mode</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>📋 खरीद रिकॉर्ड</h3><button type="button" class="green" id="exportPurchasesExcel">📥 Purchase Excel Export</button></div><div class="muted">Excel में सभी तारीखों की खरीद डाउनलोड होगी।</div><div class="tablewrap"><table><thead><tr><th>तारीख</th><th>सामान</th><th>Qty</th><th>Rate</th><th>Total</th><th>Supplier</th><th>Mode</th></tr></thead><tbody id="purchaseRows"></tbody></table></div></div>
 
 </section>
 
@@ -2427,6 +2427,35 @@ function renderBook(book){
   }
 
 }
+
+// Excel-compatible CSV export (UTF-8 BOM keeps Hindi text readable in Excel).
+function exportExcelCSV(filename, headers, rows){
+  const cell=v=>{let value=String(v??"");if(/^[=+@]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"'};
+  const csv="\uFEFF"+[headers,...rows].map(row=>row.map(cell).join(",")).join("\r\n");
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;a.style.display="none";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportSalesExcel(){
+  const rows=allSales.map(x=>[x.dateKey||x.date||"",x.itemName||"",x.quantity??"",x.rate??"",x.total??"",x.customerName||x.customer||"Walk-in",x.paymentMode||""]);
+  exportExcelCSV("Technical_Library_Sales.csv",["Date","Item","Quantity","Rate","Total","Customer","Payment Mode"],rows);
+}
+function exportPurchasesExcel(){
+  const rows=allPurchases.map(x=>[x.dateKey||x.date||"",x.itemName||"",x.quantity??"",x.rate??"",x.total??"",x.supplier||"",x.paymentMode||""]);
+  exportExcelCSV("Technical_Library_Purchases.csv",["Date","Item","Quantity","Rate","Total","Supplier","Payment Mode"],rows);
+}
+function exportLedgerSummaryExcel(){
+  const rows=accountBalances().map(b=>[b.ledger.name,b.ledger.group||"",Math.max(0,b.net),Math.max(0,-b.net),Math.abs(b.net)]);
+  exportExcelCSV("Technical_Library_Ledger_Summary.csv",["Ledger Name","Group","Debit Balance","Credit Balance","Net Balance"],rows);
+}
+function exportAdvancedLedgerExcel(){
+  const st=activeAdvancedLedgerStatement;if(!st){say("पहले Ledger दिखाएँ।",true);return;}
+  const rows=[["Account",st.name],["Account Type",st.type],["Period From",st.from||"Beginning"],["Period To",st.to||"Today"],["Opening Balance",st.opening],["Total Debit",st.totalDr],["Total Credit",st.totalCr],["Closing Balance",st.closing],[],["Date","Particulars","Voucher / Mode","Debit (Dr.)","Credit (Cr.)","Running Balance"],...st.visible.map(x=>[x.date||"",x.desc||"",x.mode||"",x.debit||0,x.credit||0,x.balance||0])];
+  exportExcelCSV("Technical_Library_Party_Ledger.csv",[],rows);
+}
+$("exportSalesExcel")?.addEventListener("click",exportSalesExcel);
+$("exportPurchasesExcel")?.addEventListener("click",exportPurchasesExcel);
+$("exportLedgerSummaryExcel")?.addEventListener("click",exportLedgerSummaryExcel);
+$("exportAdvLedgerExcel")?.addEventListener("click",exportAdvancedLedgerExcel);
 
 function renderLedgerSummary(){
 
