@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 
-<title>Technical Library | Accounting ERP & User Approval</title>
+<title>Technical Gyan ERP V3.1 | Accounting Workspace</title>
 
 <style>
 
@@ -364,7 +364,20 @@ th{background:#edf2f6}
 
 
 
-</head>
+<style>
+.tg-command{display:flex;gap:7px;flex-wrap:wrap;padding:10px 12px;background:#173247;border-radius:10px;margin:8px 0 14px;align-items:center;color:#fff}
+.tg-command button{width:auto;background:#fff;color:#183347;border:1px solid #ccd7e0;padding:7px 11px;font-size:12px;font-weight:600;border-radius:6px}
+.tg-command button:focus-visible{outline:3px solid #ffbd59;outline-offset:2px}
+.tg-command strong{margin-right:6px;color:#fff;white-space:nowrap}
+.tg-command small{color:#dce9f2}
+.tg-warning{padding:9px 12px;border-radius:6px;background:#fff4d9;color:#743a00;font-size:13px;white-space:pre-wrap;margin:8px 0}
+.tg-action{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.tg-action button{width:auto}
+.tg-key{font:600 11px monospace;display:inline-block;color:#e7f0fa;background:#33536c;border-radius:4px;padding:2px 4px}
+.tg-command button .tg-key{margin-right:4px}
+#tgGo{border:0;border-radius:12px;max-width:530px;width:90%;padding:22px;box-shadow:0 12px 60px #0004}
+#tgGo::backdrop{background:#102838aa}
+</style></head>
 
 <body>
 
@@ -461,6 +474,22 @@ th{background:#edf2f6}
 <main id="app" class="hidden">
 
 <div id="msg"></div>
+<div class="tg-command" id="tgKeyboardBar" aria-label="Accounting shortcuts">
+<strong>TG ERP V3.1 Workspace</strong>
+<button type="button" data-tgkey="F2"><span class="tg-key">F2</span>Date</button>
+<button type="button" data-tgkey="F4"><span class="tg-key">F4</span>Contra</button>
+<button type="button" data-tgkey="F5"><span class="tg-key">F5</span>Payment</button>
+<button type="button" data-tgkey="F6"><span class="tg-key">F6</span>Receipt</button>
+<button type="button" data-tgkey="F7"><span class="tg-key">F7</span>Journal</button>
+<button type="button" data-tgkey="F8"><span class="tg-key">F8</span>Sales</button>
+<button type="button" data-tgkey="F9"><span class="tg-key">F9</span>Purchase</button>
+<button type="button" data-tgkey="Alt+C">Alt+C Ledger</button>
+<button type="button" data-tgkey="Alt+G">Alt+G Go to</button>
+<button type="button" data-tgkey="Ctrl+S">Ctrl+S Save</button>
+<small>Enter: Next field · Alt+D: Delete selected voucher · Esc: Dashboard</small>
+</div>
+<dialog id="tgGo"><h3>Go to module</h3><input id="tgGoSearch" placeholder="Search a module" aria-label="Search module"><div id="tgGoOptions"></div><button id="tgGoClose" type="button">Close</button></dialog>
+<div id="tgAccountingWarning" class="tg-warning hidden"></div>
 
 <div class="erp-layout">
 
@@ -471,6 +500,10 @@ th{background:#edf2f6}
   <div class="tabs">
 
     <button data-target="accounting" class="active"><span>⌂</span> डैशबोर्ड</button>
+
+    <button data-target="directPayment"><span>↗</span> Payment Entry (F5)</button>
+
+    <button data-target="directReceipt"><span>↙</span> Receipt Entry (F6)</button>
 
     <button data-target="dailyPlanner"><span>☑</span> Daily Work Planner</button>
 
@@ -603,6 +636,9 @@ th{background:#edf2f6}
   </div>
 
   <div class="card"><h3>Accounting Modules</h3><div class="grid">
+
+    <button class="red" data-target="directPayment">↗ Direct Payment (F5)</button>
+    <button class="green" data-target="directReceipt">↙ Direct Receipt (F6)</button>
 
     <button data-target="shopSales">➕ नई बिक्री</button>
 
@@ -899,7 +935,7 @@ th{background:#edf2f6}
 
     <div class="row"><div><label>तारीख से</label><input type="date" id="dayFrom"></div><div><label>तारीख तक</label><input type="date" id="dayTo"></div><div><button id="filterDayBook">Filter</button></div><div><button class="secondary" id="resetDayBook">आज सहित सभी रिकॉर्ड</button></div><div><button class="secondary" id="printDayBook">Print Day Book</button></div></div>
 
-    <div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher Type</th><th>Particulars</th><th>Debit / Out</th><th>Credit / In</th><th>Mode</th></tr></thead><tbody id="dayBookRows"></tbody></table></div>
+    <div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher Type</th><th>Particulars</th><th>Total Debit</th><th>Total Credit</th><th>Mode</th></tr></thead><tbody id="dayBookRows"></tbody></table></div>
 
   </div>
 
@@ -909,7 +945,7 @@ th{background:#edf2f6}
 
   <div class="card"><h3>₹ Cash Book</h3><p class="muted">Cash में प्राप्तियाँ Debit और Cash से भुगतान Credit में दिखते हैं। Cash से Bank जमा करना Cash Book में भुगतान है।</p>
 
-    <div class="accounting-kpis"><div class="accounting-kpi"><small>Cash Receipts</small><b id="cashBookIn">₹0</b></div><div class="accounting-kpi"><small>Cash Payments</small><b id="cashBookOut">₹0</b></div><div class="accounting-kpi"><small>Closing Cash</small><b id="cashBookClosing">₹0</b></div></div>
+    <div class="accounting-kpis"><div class="accounting-kpi"><small>Cash Receipts</small><b id="cashBookIn">₹0</b></div><div class="accounting-kpi"><small>Cash Payments</small><b id="cashBookOut">₹0</b></div><div class="accounting-kpi"><small>Opening Cash (Period)</small><b id="cashBookOpening">₹0</b></div><div class="accounting-kpi"><small>Closing Cash (All Transactions)</small><b id="cashBookClosing">₹0</b></div></div>
 
     <div class="row"><div><label>तारीख से</label><input type="date" id="cashFrom"></div><div><label>तारीख तक</label><input type="date" id="cashTo"></div><div><button id="filterCashBook">Filter</button></div><div><button class="secondary" id="printCashBook">Print Cash Book</button></div></div>
 
@@ -941,15 +977,83 @@ th{background:#edf2f6}
 
   </div>
 
+  <div class="card"><h3>Ledger Statement</h3><div class="row"><div><label>Account</label><select id="tgLedgerSelect"></select></div><div><label>From</label><input type="date" id="tgLedgerFrom"></div><div><label>To</label><input type="date" id="tgLedgerTo"></div><div><button id="tgLedgerCSV" type="button">Export CSV</button></div></div><div id="tgLedgerTotals"></div><div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Particulars</th><th>Voucher</th><th>Dr</th><th>Cr</th><th>Running Balance</th></tr></thead><tbody id="tgLedgerRows"></tbody></table></div></div>
   <div class="card"><h3>Party Ledger खोलें</h3><p class="muted">किसी ग्राहक की तारीखवार बिक्री, प्राप्ति और भुगतान देखने के लिए Customer / Supplier Ledger खोलें।</p><button data-target="customers">Customer / Supplier Ledger पर जाएँ</button></div>
 
+</section>
+
+<section id="directPayment" class="section hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h3 style="margin:0">↗ Direct Payment Entry — पैसा दिया / खर्च किया</h3>
+      <button type="button" class="secondary" data-target="accounting">Dashboard</button>
+    </div>
+    <p class="muted">सिर्फ Cash / Bank और संबंधित Ledger चुनें। Debit और Credit अपने आप बनेंगे।</p>
+    <form id="directPaymentForm">
+      <div class="row">
+        <div><label for="directPaymentDate">Date</label><input id="directPaymentDate" type="date" required></div>
+        <div><label for="directPaymentMode">किस खाते से पैसा दिया?</label><select id="directPaymentMode"><option value="cash">Cash</option><option value="bank">Bank / UPI</option></select></div>
+        <div><label for="directPaymentAccount">Cash / Bank Account</label><select id="directPaymentAccount" required></select></div><div><label for="directPaymentLedger">किस Ledger को भुगतान किया?</label><select id="directPaymentLedger" required><option value="">Ledger चुनें</option></select></div>
+        <div><label for="directPaymentAmount">Amount ₹</label><input id="directPaymentAmount" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
+      </div>
+      <div class="row">
+        <div><label for="directPaymentNote">Narration / विवरण (वैकल्पिक)</label><input id="directPaymentNote" maxlength="200" placeholder="लेन-देन का विवरण / Reference"></div>
+      </div>
+      <div class="accounting-kpis" aria-live="polite">
+        <div class="accounting-kpi"><small>Debit Ledger (Dr)</small><b id="directPaymentDebit" style="font-size:16px">—</b></div>
+        <div class="accounting-kpi"><small>Credit Ledger (Cr)</small><b id="directPaymentCredit" style="font-size:16px">—</b></div>
+        <div class="accounting-kpi"><small>Cash/Bank पर प्रभाव</small><b id="directPaymentEffect" style="color:#c94251">₹0</b></div>
+      </div>
+      <button type="submit" class="red" id="directPaymentSave" disabled>Payment सेव करें</button>
+      <button type="button" class="secondary" data-target="ledgerMasters">नया Ledger बनाएं</button>
+      <p id="directPaymentMsg" role="status" aria-live="polite" class="muted"></p>
+    </form>
+    <p class="muted">यह Entry Voucher Register में एक बार सेव होगी और चुने गए Cash / Bank का बैलेंस कम होगा। ग्राहक बकाया, विद्यार्थी फीस, Supplier भुगतान, Loan और Credit Card के लिए उनके मौजूदा अलग Modules का उपयोग करें। Cash से Bank या Bank से Cash ट्रांसफर के लिए Contra Voucher इस्तेमाल करें।</p>
+  </div>
+  <div class="card"><h3>Recent Payment Vouchers</h3>
+    <div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Ledger</th><th>Account</th><th>Amount</th><th>Narration</th></tr></thead><tbody id="directPaymentRows"></tbody></table></div>
+  </div>
+</section>
+
+<section id="directReceipt" class="section hidden">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h3 style="margin:0">↙ Direct Receipt Entry — पैसा प्राप्त हुआ</h3>
+      <button type="button" class="secondary" data-target="accounting">Dashboard</button>
+    </div>
+    <p class="muted">सिर्फ Cash / Bank और संबंधित Ledger चुनें। Debit और Credit अपने आप बनेंगे।</p>
+    <form id="directReceiptForm">
+      <div class="row">
+        <div><label for="directReceiptDate">Date</label><input id="directReceiptDate" type="date" required></div>
+        <div><label for="directReceiptMode">किस खाते में पैसा मिला?</label><select id="directReceiptMode"><option value="cash">Cash</option><option value="bank">Bank / UPI</option></select></div>
+        <div><label for="directReceiptAccount">Cash / Bank Account</label><select id="directReceiptAccount" required></select></div><div><label for="directReceiptLedger">किस Ledger से राशि प्राप्त हुई?</label><select id="directReceiptLedger" required><option value="">Ledger चुनें</option></select></div>
+        <div><label for="directReceiptAmount">Amount ₹</label><input id="directReceiptAmount" type="number" min="0.01" step="0.01" placeholder="0.00" required></div>
+      </div>
+      <div class="row">
+        <div><label for="directReceiptNote">Narration / विवरण (वैकल्पिक)</label><input id="directReceiptNote" maxlength="200" placeholder="लेन-देन का विवरण / Reference"></div>
+      </div>
+      <div class="accounting-kpis" aria-live="polite">
+        <div class="accounting-kpi"><small>Debit Ledger (Dr)</small><b id="directReceiptDebit" style="font-size:16px">—</b></div>
+        <div class="accounting-kpi"><small>Credit Ledger (Cr)</small><b id="directReceiptCredit" style="font-size:16px">—</b></div>
+        <div class="accounting-kpi"><small>Cash/Bank पर प्रभाव</small><b id="directReceiptEffect" style="color:#12845f">₹0</b></div>
+      </div>
+      <button type="submit" class="green" id="directReceiptSave" disabled>Receipt सेव करें</button>
+      <button type="button" class="secondary" data-target="ledgerMasters">नया Ledger बनाएं</button>
+      <p id="directReceiptMsg" role="status" aria-live="polite" class="muted"></p>
+    </form>
+    <p class="muted">यह Entry Voucher Register में एक बार सेव होगी और चुने गए Cash / Bank का बैलेंस बढ़ेगा। ग्राहक बकाया, विद्यार्थी फीस, Supplier भुगतान, Loan और Credit Card के लिए उनके मौजूदा अलग Modules का उपयोग करें। Cash से Bank या Bank से Cash ट्रांसफर के लिए Contra Voucher इस्तेमाल करें।</p>
+  </div>
+  <div class="card"><h3>Recent Receipt Vouchers</h3>
+    <div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Ledger</th><th>Account</th><th>Amount</th><th>Narration</th></tr></thead><tbody id="directReceiptRows"></tbody></table></div>
+  </div>
 </section>
 
 <section id="voucherEntry" class="section hidden">
 
   <div class="card"><h3>🧾 Accounting Voucher Entry — Double Entry</h3>
 
-    <p class="hint">हर Voucher में Debit और Credit बराबर होना जरूरी है। सेव करने पर दोनों Ledgers, Day Book और Trial Balance अपडेट होंगे।</p>
+    <p class="hint">हर Voucher में Debit और Credit बराबर होना जरूरी है। F4 Contra, F5 Payment, F6 Receipt, F7 Journal. Sales/Purchase with stock: F8/F9. Opening Balance: Journal (e.g. Cash Dr / Capital Cr).</p>
+    <div id="tgVoucherEdit" class="tg-warning hidden"></div>
 
     <div class="row">
 
@@ -974,11 +1078,11 @@ th{background:#edf2f6}
 
     </div>
 
-    <button id="saveVoucher" class="green">Voucher सेव करें</button>
+    <button id="saveVoucher" class="green">Voucher सेव करें</button> <button id="tgCancelVoucher" type="button" class="secondary hidden">Cancel edit</button>
 
   </div>
 
-  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>Voucher Register — Receipt / Payment Report</h3><button type="button" class="green" id="exportReceiptPaymentExcel">📥 Receipt &amp; Payment Excel Report</button></div><p class="muted">इस रिपोर्ट में केवल Receipt और Payment Voucher शामिल होंगे।</p><div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Debit Ledger</th><th>Credit Ledger</th><th>Amount</th><th>Narration</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>Voucher Register</h3><button type="button" class="green" id="exportReceiptPaymentExcel">📥 Receipt &amp; Payment Excel Report</button></div><p class="muted">Register में सभी Accounting Vouchers हैं; Excel button केवल Receipt और Payment export करता है। Linked credit card और stock entries को उनके मूल module से बदलें।</p><div class="tablewrap"><table class="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Type</th><th>Debit Ledger</th><th>Credit Ledger</th><th>Amount</th><th>Narration</th><th>Action</th></tr></thead><tbody id="voucherRows"></tbody></table></div></div>
 
 </section>
 
@@ -998,11 +1102,11 @@ th{background:#edf2f6}
 
 </section>
 
-<section id="trialBalance" class="section hidden">
+<section id="trialBalance" class="section hidden"><div class="card"><div class="tg-action"><button id="tgBackup" type="button">Download accounting data backup (JSON)</button><button id="tgRefresh" type="button">Refresh records</button></div><p class="muted">Backup export contains accounting records available to admin; it is not a full Firebase restore file. Keep it private.</p></div>
 
   <div class="card"><h3>⚖️ Trial Balance</h3><p class="muted">यह रिपोर्ट मौजूदा Library/Shop रिकॉर्ड और नए Double-Entry Vouchers से तैयार होती है।</p><div class="tablewrap"><table class="accounting-table"><thead><tr><th>Ledger</th><th>Group</th><th>Debit Balance</th><th>Credit Balance</th></tr></thead><tbody id="trialBalanceRows"></tbody><tfoot><tr><th colspan="2">Total</th><th id="tbDebit">₹0</th><th id="tbCredit">₹0</th></tr></tfoot></table></div></div>
 
-  <div class="grid"><div class="card"><h3>Profit & Loss</h3><p>Income: <b id="plIncome">₹0</b></p><p>Expenses: <b id="plExpense">₹0</b></p><p>Net Profit / Loss: <b id="plNet">₹0</b></p></div><div class="card"><h3>Balance Sheet</h3><p>Assets: <b id="bsAssets">₹0</b></p><p>Liabilities + Capital: <b id="bsLiabilities">₹0</b></p><p class="muted">Voucher balances के आधार पर।</p></div></div>
+  <div class="grid"><div class="card"><h3>Income & Expense Statement</h3><p>Income: <b id="plIncome">₹0</b></p><p>Expenses: <b id="plExpense">₹0</b></p><p>Net Profit / Loss: <b id="plNet">₹0</b></p></div><div class="card"><h3>Indicative Balance Sheet</h3><p>Assets: <b id="bsAssets">₹0</b></p><p>Liabilities + Capital: <b id="bsLiabilities">₹0</b></p><p class="muted">Book balances; unclassified balances shown by debit/credit side. Inventory closing valuation, depreciation and year-end adjustments not automated.</p></div></div>
 
 </section>
 
@@ -1488,6 +1592,10 @@ const BANK_MODES=["bank","UPI","card"];
 let students=[],fees=[],allFees=[],sales=[],allSales=[],purchases=[],allPurchases=[],products=[],customers=[],customerReceipts=[],loyaltyTransactions=[],cashTransactions=[],partyPayments=[],pendingUsers=[],approvedUsers=[],ledgers=[],vouchers=[],cameraStream=null,scanTimer=null,registrationInProgress=false,currentUserRole="admin",currentUserPermissions={},currentCustomerUid=null,currentCustomerProfile=null,currentPortalCustomer=null,portalActiveService=null,portalSalesCache=[],portalAppsCache=[];
 
 let services=[],serviceApplications=[],plannerTasks=[],loans=[],loanTransactions=[];
+let directEntryDataReady=false;
+let tgAccountingLoaded=false;
+let tgAccountingMissing=[];
+let directEntrySaving=false;
 let creditCards=[],creditCardTransactions=[],creditCardRecoveries=[],creditCardBillPayments=[];
 const DEFAULT_CREDIT_CARDS=[{id:"SBI_5235",bank:"SBI",last4:"5235"},{id:"HDFC_9155",bank:"HDFC",last4:"9155"},{id:"HDFC_0403",bank:"HDFC",last4:"0403"},{id:"BOB_3104",bank:"BOB",last4:"3104"},{id:"BOB_9155",bank:"BOB",last4:"9155"}];
 
@@ -1517,7 +1625,7 @@ const PERMISSION_MODULES=[
 
 ];
 
-const TARGET_PERMISSION={accounting:"__dashboard",dailyPlanner:"dailyPlanner",library:"library",shopSales:"shopSales",stock:"stock",customers:"customers",shopPurchases:"shopPurchases",cashbook:"cashbook",bankbook:"bankbook",creditbook:"creditbook",creditCards:"creditCards",daybook:"daybook",reports:"reports",voucherEntry:"voucherEntry",ledgerMasters:"ledgerMasters",ledgerbook:"ledgerbook",trialBalance:"trialBalance",loyalty:"loyalty",loans:"loans",serviceAdmin:"serviceAdmin",applicationAdmin:"applicationAdmin",customerLinkAdmin:"customers",userApproval:"__admin"};
+const TARGET_PERMISSION={accounting:"__dashboard",dailyPlanner:"dailyPlanner",library:"library",shopSales:"shopSales",stock:"stock",customers:"customers",shopPurchases:"shopPurchases",cashbook:"cashbook",bankbook:"bankbook",creditbook:"creditbook",creditCards:"creditCards",daybook:"daybook",reports:"reports",voucherEntry:"voucherEntry",directPayment:"voucherEntry",directReceipt:"voucherEntry",ledgerMasters:"ledgerMasters",ledgerbook:"ledgerbook",trialBalance:"trialBalance",loyalty:"loyalty",loans:"loans",serviceAdmin:"serviceAdmin",applicationAdmin:"applicationAdmin",customerLinkAdmin:"customers",userApproval:"__admin"};
 
 function hasModuleAccess(module,mode="view"){
 
@@ -1617,7 +1725,7 @@ document.querySelectorAll("[data-target]").forEach(b=>b.addEventListener("click"
 
   document.querySelectorAll(".summary-link[data-target]").forEach(x=>x.classList.toggle("active",x.dataset.target===target));
 
-  ["accounting","dailyPlanner","daybook","cashbook","bankbook","creditbook","creditCards","ledgerbook","voucherEntry","ledgerMasters","trialBalance","library","shopSales","customers","loyalty","shopPurchases","stock","reports","serviceAdmin","applicationAdmin","customerLinkAdmin","userApproval","loans"].forEach(id=>$(id).classList.toggle("hidden",id!==target));
+  ["accounting","dailyPlanner","daybook","cashbook","bankbook","creditbook","creditCards","ledgerbook","voucherEntry","directPayment","directReceipt","ledgerMasters","trialBalance","library","shopSales","customers","loyalty","shopPurchases","stock","reports","serviceAdmin","applicationAdmin","customerLinkAdmin","userApproval","loans"].forEach(id=>$(id).classList.toggle("hidden",id!==target));
 
 }));
 
@@ -1953,6 +2061,10 @@ onAuthStateChanged(auth,async u=>{
 
 async function load(){
 
+  directEntryDataReady=false;
+  tgAccountingLoaded=false;
+  updateDirectEntryButtons();
+
   // हर collection अलग load होता है, ताकि किसी एक collection की permission error
 
   // के कारण Customer और Student की पूरी सूची खाली न रह जाए।
@@ -1997,13 +2109,15 @@ async function load(){
 
   ];
 
-  const collectionModules={students:["library"],payments:["library"],sales:["shopSales"],purchases:["shopPurchases"],products:["stock"],customers:["customers"],customerPayments:["customers"],loyaltyTransactions:["loyalty"],cashTransactions:["cashbook","bankbook","creditbook"],partyPayments:["shopPurchases","customers"],ledgers:["ledgerMasters","ledgerbook","trialBalance"],vouchers:["voucherEntry","daybook","reports"],services:["serviceAdmin"],serviceApplications:["applicationAdmin"],plannerTasks:["dailyPlanner"],loans:["loans"],loanTransactions:["loans"],creditCards:["creditCards"],creditCardTransactions:["creditCards"],creditCardRecoveries:["creditCards"],creditCardBillPayments:["creditCards"]};
+  const collectionModules={students:["library"],payments:["library"],sales:["shopSales"],purchases:["shopPurchases"],products:["stock"],customers:["customers"],customerPayments:["customers"],loyaltyTransactions:["loyalty"],cashTransactions:["cashbook","bankbook","creditbook"],partyPayments:["shopPurchases","customers"],ledgers:["ledgerMasters","ledgerbook","trialBalance","voucherEntry"],vouchers:["voucherEntry","daybook","reports"],services:["serviceAdmin"],serviceApplications:["applicationAdmin"],plannerTasks:["dailyPlanner"],loans:["loans"],loanTransactions:["loans"],creditCards:["creditCards"],creditCardTransactions:["creditCards"],creditCardRecoveries:["creditCards"],creditCardBillPayments:["creditCards"]};
 
   const permittedJobs=jobs.filter(([name])=>currentUserRole==="admin"||(collectionModules[name]||[]).some(module=>hasModuleAccess(module)));
 
   const results=await Promise.allSettled(permittedJobs.map(([name])=>getDocs(collection(db,name))));
 
   const errors=[];
+  const directLoaded=new Set();
+  const tgLoadedNames=new Set();
 
   results.forEach((result,index)=>{
 
@@ -2012,6 +2126,8 @@ async function load(){
     if(result.status==="fulfilled"){
 
       assign(result.value.docs.map(d=>({id:d.id,...d.data()})));
+      tgLoadedNames.add(name);
+      if(name==="ledgers"||name==="vouchers")directLoaded.add(name);
 
     }else{
 
@@ -2044,6 +2160,9 @@ async function load(){
   }
 
   if(currentUserRole==="admin"||hasModuleAccess("creditCards","view"))await initCreditCards();
+  directEntryDataReady=directLoaded.has("ledgers")&&directLoaded.has("vouchers");
+  tgAccountingMissing=["payments","sales","purchases","customerPayments","cashTransactions","partyPayments","ledgers","vouchers","loans","loanTransactions","creditCards","creditCardTransactions","creditCardRecoveries","creditCardBillPayments"].filter(n=>!tgLoadedNames.has(n));
+  tgAccountingLoaded=true;
   render();
   renderLoanManagement();
 
@@ -2119,9 +2238,7 @@ function bankOutTotal(){
 
 function bookClosingBalance(book){
 
-  return buildBookEntries(book).reduce((balance,row)=>
-
-    balance+Number(row.debit||0)-Number(row.credit||0),0);
+  return tgBalance(buildBookEntries(book));
 
 }
 
@@ -2181,71 +2298,271 @@ function voucherPostingRows(){
 
 }
 
-function ledgerPostingRows(){
-
-  const rows=[...voucherPostingRows()],cashOrBank=mode=>BANK_MODES.includes(mode)?"Bank":"Cash";
-
-  allSales.forEach(x=>{const total=Number(x.total||0),paid=Number(x.paidAmount??(x.paymentMode==="credit"?0:total)),mode=x.paymentMode||"cash",date=x.dateKey||x.date||"",desc=(x.customerName||"Walk-in")+" — "+(x.itemName||"Sales");if(total>0){if(paid>0)rows.push({date,type:"Legacy Sales",particulars:desc,ledger:cashOrBank(mode),debit:paid,credit:0,mode});if(total>paid)rows.push({date,type:"Legacy Sales",particulars:desc,ledger:"Sundry Debtors",debit:total-paid,credit:0,mode:"credit"});rows.push({date,type:"Legacy Sales",particulars:desc,ledger:"Sales",debit:0,credit:total,mode})}});
-
-  allPurchases.forEach(x=>{const total=Number(x.total||0),paid=Number(x.paidAmount??(x.paymentMode==="credit"?0:total)),mode=x.paymentMode||"cash",date=x.dateKey||x.date||"",desc=x.supplier||"Supplier";if(total>0){rows.push({date,type:"Legacy Purchase",particulars:desc,ledger:"Purchase",debit:total,credit:0,mode});if(paid>0)rows.push({date,type:"Legacy Purchase",particulars:desc,ledger:cashOrBank(mode),debit:0,credit:paid,mode});if(total>paid)rows.push({date,type:"Legacy Purchase",particulars:desc,ledger:"Sundry Creditors",debit:0,credit:total-paid,mode:"credit"})}});
-
-  allFees.forEach(x=>{const a=Number(x.amount||0),mode=x.paymentMode||"cash";if(a>0){rows.push({date:x.dateKey||"",type:"Library Fee Receipt",particulars:x.studentName||"Student",ledger:cashOrBank(mode),debit:a,credit:0,mode});rows.push({date:x.dateKey||"",type:"Library Fee Receipt",particulars:x.studentName||"Student",ledger:"Library Fee Income",debit:0,credit:a,mode})}});
-
-  customerReceipts.forEach(x=>{const a=Number(x.amount||0),mode=x.paymentMode||"cash";if(a>0){rows.push({date:x.dateKey||"",type:"Customer Receipt",particulars:x.customerName||"Customer",ledger:cashOrBank(mode),debit:a,credit:0,mode});rows.push({date:x.dateKey||"",type:"Customer Receipt",particulars:x.customerName||"Customer",ledger:"Sundry Debtors",debit:0,credit:a,mode})}});
-
-  cashTransactions.forEach(x=>{const a=Number(x.amount||0);if(a>0&&x.type==="bank_deposit"){rows.push({date:x.dateKey||"",type:"Contra",particulars:x.bankName||"Bank Deposit",ledger:"Bank",debit:a,credit:0,mode:"bank"});rows.push({date:x.dateKey||"",type:"Contra",particulars:x.bankName||"Bank Deposit",ledger:"Cash",debit:0,credit:a,mode:"cash"})}else if(a>0){rows.push({date:x.dateKey||"",type:"Expense",particulars:x.note||"Expense",ledger:"General Expenses",debit:a,credit:0,mode:"cash"});rows.push({date:x.dateKey||"",type:"Expense",particulars:x.note||"Expense",ledger:"Cash",debit:0,credit:a,mode:"cash"})}});
-
-  partyPayments.forEach(x=>{const a=Number(x.amount||0),mode=x.paymentMode||"cash";if(a>0){rows.push({date:x.dateKey||"",type:"Party Payment",particulars:x.partyName||"Party",ledger:"Sundry Creditors",debit:a,credit:0,mode});rows.push({date:x.dateKey||"",type:"Party Payment",particulars:x.partyName||"Party",ledger:cashOrBank(mode),debit:0,credit:a,mode})}});
-
-  loans.forEach(x=>{const a=Number(x.principal||0),mode=x.disbursementMode||"cash";if(a>0){rows.push({date:x.startDate||"",type:"Loan Disbursement",particulars:(x.name||"Person")+" — Loan दिया",ledger:"Loans Receivable",debit:a,credit:0,mode});rows.push({date:x.startDate||"",type:"Loan Disbursement",particulars:(x.name||"Person")+" — Loan दिया",ledger:cashOrBank(mode),debit:0,credit:a,mode})}});
-  loanTransactions.forEach(x=>{const a=Number(x.amount||0),mode=x.receiptMode||"cash",loan=loans.find(l=>l.id===x.loanId);if(a>0){rows.push({date:x.date||"",type:"Loan Receipt",particulars:(loan?.name||"Person")+" — Loan वापसी",ledger:cashOrBank(mode),debit:a,credit:0,mode});rows.push({date:x.date||"",type:"Loan Receipt",particulars:(loan?.name||"Person")+" — Loan वापसी",ledger:"Loans Receivable",debit:0,credit:a,mode})}});
-
-  // Credit Card Bill Payment: card liability घटेगी और भुगतान वाला Cash/Bank घटेगा.
-  creditCardBillPayments.forEach(x=>{
-    const amount=Number(x.amount||0);
-    const card=creditCards.find(c=>c.id===x.cardId);
-    if(!Number.isFinite(amount)||amount<=0||!card)return;
-    const rawMode=String(x.mode||"Bank").toLowerCase();
-    const sourceLedger=rawMode==="cash"?"Cash":"Bank"; // UPI भी Bank में गिना जाएगा.
-    const cardLedger=ccVoucherLedgerName(card);
-    const label=x.cardLabel||ccCardLabel(card);
-    rows.push({date:x.date||"",type:"Credit Card Bill Payment",particulars:label+" Bill Paid",ledger:cardLedger,debit:amount,credit:0,mode:rawMode});
-    rows.push({date:x.date||"",type:"Credit Card Bill Payment",particulars:label+" Bill Payment",ledger:sourceLedger,debit:0,credit:amount,mode:rawMode});
-  });
-
-  return rows;
-
+// TG accounting engine — derives a balanced journal (integer paise) from existing records.
+// Original Firestore documents are never rewritten during report generation.
+// V3.1 legacy Library Fee compatibility: old payments store a Firestore paymentDate.
+// Project server timestamps to the business date in India; do not invent a date from billing month.
+function tgValidDateKey(value){
+  if(typeof value!=="string")return "";
+  const key=value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return "";
+  const stamp=new Date(key+"T00:00:00.000Z");
+  return Number.isFinite(stamp.getTime())&&stamp.toISOString().slice(0,10)===key?key:"";
 }
+function tgPaymentDateKey(value){
+  const key=tgValidDateKey(value);
+  if(key)return key;
+  if(value==null||value==="")return "";
+  let ms=NaN;
+  try{
+    if(typeof value==="object"){
+      if(typeof value.toMillis==="function")ms=value.toMillis();
+      else if(typeof value.toDate==="function")ms=value.toDate().getTime();
+      else if(Object.prototype.toString.call(value)==="[object Date]")ms=value.getTime();
+      else {
+        const seconds=value.seconds??value._seconds;
+        const nanos=value.nanoseconds??value._nanoseconds??0;
+        if(typeof seconds==="number"&&Number.isSafeInteger(seconds)&&typeof nanos==="number"&&Number.isInteger(nanos)&&nanos>=0&&nanos<1e9)ms=seconds*1000+Math.floor(nanos/1e6);
+      }
+    }else if(typeof value==="string"){
+      const text=value.trim();
+      if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(text)&&tgValidDateKey(text.slice(0,10)))ms=Date.parse(text);
+    }
+    if(typeof ms!=="number"||!Number.isFinite(ms))return "";
+    const dt=new Date(ms);
+    if(!Number.isFinite(dt.getTime()))return "";
+    const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(dt).map(p=>[p.type,p.value]));
+    return tgValidDateKey(parts.year+"-"+parts.month+"-"+parts.day);
+  }catch{return ""}
+}
+function tgLibraryFeeDate(payment){
+  return tgValidDateKey(payment.dateKey)||tgPaymentDateKey(payment.paymentDate)||tgPaymentDateKey(payment.dateKey)||tgPaymentDateKey(payment.date);
+}
+
+function tgJournal(data){
+  const events=[],issues=[];
+  const paise=n=>{const v=Number(n);return Number.isFinite(v)&&Number.isSafeInteger(Math.round(v*100))?Math.round(v*100):NaN};
+  const cashBank=m=>["bank","upi","card","pos"].includes(String(m||"cash").toLowerCase())?"Bank":"Cash";
+  const cardName=x=>{const c=data.creditCards.find(c=>c.id===x.cardId);return c?`Credit Card - ${c.bank} •••• ${c.last4}`:(x.cardLabel?`Credit Card - ${x.cardLabel}`:"Credit Card - Unidentified")};
+  const voucherIds=new Set(data.vouchers.map(v=>v.id).filter(Boolean));
+  const add=(id,date,type,particulars,mode,lines)=>{
+    const p=lines.filter(l=>l[1]!==0||l[2]!==0);
+    if(!p.length)return;
+    if(!p.every(l=>l[0]&&Number.isSafeInteger(l[1])&&Number.isSafeInteger(l[2])&&l[1]>=0&&l[2]>=0&&!(l[1]&&l[2]))||p.reduce((s,l)=>s+l[1]-l[2],0)!==0||!/^\d{4}-\d{2}-\d{2}$/.test(String(date||""))){issues.push(id+" — "+type+": invalid amount, ledger or date");return}
+    events.push({id,date,type,particulars,mode,lines:p.map(([ledger,d,c])=>({ledger,debit:d/100,credit:c/100}))});
+  };
+  const pair=(id,date,type,part,mode,dr,cr,n)=>{const p=paise(n);if(p===0)return;add(id,date,type,part,mode,[[dr,p,0],[cr,0,p]])};
+  data.vouchers.forEach((v,i)=>pair("vouchers/"+(v.id||i),v.date,v.type||"Voucher",v.voucherNo+" · "+(v.narration||v.debitLedger+" / "+v.creditLedger),v.mode,v.debitLedger,v.creditLedger,v.amount));
+  const legacy=(list,kind,fn)=>list.forEach((x,i)=>fn(x,kind+"/"+(x.id||i),x.dateKey||x.date));
+  for(const [list,kind,isSale] of [[data.sales,"sales",true],[data.purchases,"purchases",false]])legacy(list,kind,(x,id,date)=>{
+    const mode=x.paymentMode||"cash",total=paise(x.total),paid=paise(x.paidAmount??(mode==="credit"?0:x.total)),desc=isSale?(x.customerName||"Walk-in")+" — "+(x.itemName||"Sales"):(x.supplierName||x.supplier||"Supplier")+" — "+(x.itemName||"Purchase");
+    if(total<0||paid<0||paid>total||!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)){issues.push(id+" — invalid total/paid amount");return}
+    const account=cashBank(mode);
+    add(id,date,isSale?"Sales":"Purchase",desc,mode,isSale?[[account,paid,0],["Sundry Debtors",total-paid,0],["Sales",0,total]]:[["Purchase",total,0],[account,0,paid],["Sundry Creditors",0,total-paid]]);
+  });
+  data.fees.forEach((x,i)=>{
+    const id="payments/"+(x.id||i),date=tgLibraryFeeDate(x),amount=x.amount;
+    const p=paise(amount);
+    if(!((typeof amount==="number")||(typeof amount==="string"&&amount.trim()!==""))||!Number.isSafeInteger(p)||p<=0){
+      issues.push(id+" — Library Fee: invalid or non-positive amount; check source record");return;
+    }
+    if(!date){issues.push(id+" — Library Fee: missing or invalid payment date (dateKey/paymentDate/date); check source record");return}
+    pair(id,date,"Library Fee",x.studentName||"Student",x.paymentMode,cashBank(x.paymentMode),"Library Fee Income",amount);
+  });
+  legacy(data.receipts,"customerPayments",(x,id,date)=>pair(id,date,"Customer Receipt",x.customerName||"Customer",x.paymentMode,cashBank(x.paymentMode),"Sundry Debtors",x.amount));
+  legacy(data.partyPayments,"partyPayments",(x,id,date)=>pair(id,date,"Party Payment",x.partyName||"Party",x.paymentMode,"Sundry Creditors",cashBank(x.paymentMode),x.amount));
+  legacy(data.cashTransactions,"cashTransactions",(x,id,date)=>x.type==="bank_deposit"?pair(id,date,"Contra",x.bankName||"Bank Deposit","cash","Bank","Cash",x.amount):pair(id,date,"Expense",x.note||"Expense","cash","General Expenses","Cash",x.amount));
+  data.loans.forEach((x,i)=>{
+    pair("loans/"+(x.id||i),x.startDate,"Loan Disbursement",x.name||"Loan",x.disbursementMode,"Loans Receivable",cashBank(x.disbursementMode),x.principal);
+    // Preserve existing loan schedule; accrue only interest already calculated by that schedule.
+    (data.loanInterest[x.id]||[]).forEach((r,j)=>pair("loanInterest/"+x.id+"/"+j,r.date,"Loan Interest Accrual",x.name||"Loan","journal","Loans Receivable","Loan Interest Income",r.interest));
+  });
+  legacy(data.loanTransactions,"loanTransactions",(x,id,date)=>pair(id,date,"Loan Receipt",data.loans.find(l=>l.id===x.loanId)?.name||"Loan",x.receiptMode,cashBank(x.receiptMode),"Loans Receivable",x.amount));
+  legacy(data.creditCardTransactions,"creditCardTransactions",(x,id,date)=>{
+    // Linked card spending is already posted by the matching voucher, not twice.
+    if(x.voucherId&&voucherIds.has(x.voucherId))return;
+    if(x.voucherId)issues.push(id+" — linked voucher missing; check source");
+    if(!data.creditCards.some(c=>c.id===x.cardId))issues.push(id+" — card master missing");
+    pair(id,date,x.type==="customer"?"Card Customer Spend":"Card Own Spend",x.party||x.note||cardName(x),"card",x.type==="customer"?"Card Customer Receivable":"Credit Card Expenses",cardName(x),x.amount);
+  });
+  legacy(data.creditCardRecoveries,"creditCardRecoveries",(x,id,date)=>pair(id,date,"Card Customer Recovery",x.party||"Customer",x.mode,cashBank(x.mode),"Card Customer Receivable",x.amount));
+  legacy(data.creditCardBillPayments,"creditCardBillPayments",(x,id,date)=>pair(id,date,"Card Bill Payment",cardName(x),x.mode,cardName(x),cashBank(x.mode),x.amount));
+  return {events:events.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id)),issues};
+}
+function tgFlatten(events){return events.flatMap(e=>e.lines.map(l=>({...l,date:e.date,type:e.type,particulars:e.particulars,mode:e.mode,voucherNo:e.id})));}
+function tgBalance(rows){return rows.reduce((s,r)=>s+Math.round(r.debit*100)-Math.round(r.credit*100),0)/100}
+
+function tgJournalData(){
+  return {vouchers,sales:allSales,purchases:allPurchases,fees:allFees,receipts:customerReceipts,partyPayments,cashTransactions,loans,loanTransactions,creditCards,creditCardTransactions,creditCardRecoveries,creditCardBillPayments,
+    loanInterest:Object.fromEntries(loans.filter(l=>l.startDate&&l.startDate<=dateKey()).map(l=>[l.id,loanCalc(l).rows.filter(r=>r.interest>0)]))};
+}
+function ledgerPostingRows(){return tgFlatten(tgJournal(tgJournalData()).events)}
+function tgShowQuality(){
+ const result=tgJournal(tgJournalData()),msg=[];
+ if(!tgAccountingLoaded) msg.push("Accounting records are loading.");
+ else if(tgAccountingMissing.length)msg.push("Partial reports: unavailable collections: "+tgAccountingMissing.join(", "));
+ if(result.issues.length)msg.push("Reconcile "+result.issues.length+" record(s) before relying on reports: "+result.issues.slice(0,20).join("; ")+(result.issues.length>20?" … ("+(result.issues.length-20)+" more)":""));
+ const el=$("tgAccountingWarning");el.textContent=msg.join("\n");el.classList.toggle("hidden",!msg.length);
+}
+
+
 
 function accountBalances(){
-
-  const balances=new Map(ledgers.map(l=>[l.name,{ledger:l,debit:0,credit:0}]));
-
-  // Credit card ledgers को Liability के रूप में Trial Balance / Balance Sheet में दिखाएँ.
-  creditCards.forEach(card=>{
-    const name=ccVoucherLedgerName(card);
-    if(!balances.has(name))balances.set(name,{ledger:{name,group:"Credit Card Liability",nature:"liability"},debit:0,credit:0});
-  });
-
-  ledgerPostingRows().forEach(r=>{if(!balances.has(r.ledger))balances.set(r.ledger,{ledger:{name:r.ledger,group:"Unclassified",nature:"unknown"},debit:0,credit:0});const b=balances.get(r.ledger);b.debit+=r.debit;b.credit+=r.credit});
-
-  return [...balances.values()].map(x=>({...x,net:x.debit-x.credit}));
-
+ const map=new Map(ledgers.map(l=>[l.name,{ledger:l,debit:0,credit:0}]));
+ const extras=[["Loans Receivable","Current Assets","asset"],["Loan Interest Income","Indirect Incomes","income"],["Card Customer Receivable","Current Assets","asset"],["Credit Card Expenses","Indirect Expenses","expense"]];
+ creditCards.forEach(c=>extras.push([ccVoucherLedgerName(c),"Credit Card Liability","liability"]));
+ extras.forEach(([name,group,nature])=>{if(!map.has(name))map.set(name,{ledger:{name,group,nature},debit:0,credit:0})});
+ ledgerPostingRows().forEach(r=>{
+  if(!map.has(r.ledger))map.set(r.ledger,{ledger:{name:r.ledger,group:r.ledger.startsWith("Credit Card - ")?"Credit Card Liability":"Unclassified",nature:r.ledger.startsWith("Credit Card - ")?"liability":"unknown"},debit:0,credit:0});
+  const b=map.get(r.ledger);b.debit+=Math.round(r.debit*100);b.credit+=Math.round(r.credit*100);
+ });
+ return [...map.values()].map(x=>({...x,debit:x.debit/100,credit:x.credit/100,net:(x.debit-x.credit)/100}));
 }
 
+
+function directEntryAllowed(){
+  return !!auth.currentUser && !$("app").classList.contains("hidden") &&
+    currentUserRole!=="customer" && hasModuleAccess("voucherEntry","manage");
+}
+
+function directEntryLedgers(){
+  return ledgers.filter(l=>l.name && !["cash","bank"].includes(String(l.name).trim().toLowerCase()) &&
+    !/Cash-in-Hand|Bank Accounts|Credit Card Liability/i.test(l.group||"") &&
+    !String(l.name).startsWith("Credit Card - "));
+}
+
+function tgLiquidKind(name){
+ if(name==="Cash")return "cash";
+ if(name==="Bank")return "bank";
+ const ledger=ledgers.find(l=>l.name===name);
+ return ledger?.group==="Cash-in-Hand"?"cash":ledger?.group==="Bank Accounts"?"bank":"";
+}
+function tgAccountOptions(type){
+ const key="direct"+type,mode=$(key+"Mode").value,el=$(key+"Account"),prev=el.value;
+ const names=[...new Set([mode==="bank"?"Bank":"Cash",...ledgers.filter(l=>tgLiquidKind(l.name)===mode).map(l=>l.name)])];
+ el.innerHTML=names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");
+ el.value=names.includes(prev)?prev:names[0];
+}
+function directEntryPosting(type,mode,ledger,amount,source){
+  if(!["Payment","Receipt"].includes(type) || !["cash","bank"].includes(mode) ||
+     !ledger || ["Cash","Bank"].includes(ledger) || !Number.isFinite(amount) || amount<=0) return null;
+  if(tgLiquidKind(source)!==mode||source===ledger)return null;
+  return {type,mode,amount,debitLedger:type==="Payment"?ledger:source,creditLedger:type==="Payment"?source:ledger};
+}
+
+function directEntryMessage(type,message,bad=false){
+  const el=$("direct"+type+"Msg");
+  el.textContent=message;
+  el.style.color=bad?"#b91c1c":"#15803d";
+}
+
+function updateDirectEntryButtons(){
+  ["Payment","Receipt"].forEach(type=>{
+    const key="direct"+type;
+    const button=$(key+"Save");
+    if(button)button.disabled=directEntrySaving||!directEntryDataReady||!directEntryAllowed();
+  });
+}
+
+function updateDirectEntryPreview(type){
+  const key="direct"+type,mode=$(key+"Mode").value,ledger=$(key+"Ledger").value;
+  const source=$(key+"Account").value|| (mode==="bank"?"Bank":"Cash"),amount=Number($(key+"Amount").value);
+  $(key+"Debit").textContent=type==="Payment"?(ledger||"—"):source;
+  $(key+"Credit").textContent=type==="Payment"?source:(ledger||"—");
+  $(key+"Effect").textContent=source+": "+(type==="Payment"?"−":"+")+money(Number.isFinite(amount)&&amount>0?amount:0);
+}
+
+function renderDirectEntries(){
+  const accounts=directEntryLedgers().slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const options='<option value="">Ledger चुनें</option>'+accounts.map(l=>`<option value="${esc(l.name)}">${esc(l.name)}</option>`).join("");
+  ["Payment","Receipt"].forEach(type=>{
+    const key="direct"+type,sel=$(key+"Ledger"),old=sel.value;
+    sel.innerHTML=options;
+    if(accounts.some(l=>l.name===old))sel.value=old;
+    if(!$(key+"Date").value)$(key+"Date").value=dateKey();
+    tgAccountOptions(type);updateDirectEntryPreview(type);
+    $(key+"Rows").innerHTML=vouchers
+      .filter(v=>v.type===type)
+      .slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||
+        Number(b.createdAt?.seconds||0)-Number(a.createdAt?.seconds||0))
+      .slice(0,20)
+      .map(v=>`<tr><td>${esc(v.date||"-")}</td><td>${esc(v.voucherNo||"-")}</td><td>${esc(type==="Payment"?v.debitLedger:v.creditLedger)}</td><td>${esc(type==="Payment"?v.creditLedger:v.debitLedger)}</td><td>${money(v.amount)}</td><td>${esc(v.narration||"")}</td></tr>`).join("")||
+      '<tr><td colspan="6">अभी कोई Voucher नहीं है।</td></tr>';
+    if(!directEntryDataReady)directEntryMessage(type,"Ledger या Voucher रिकॉर्ड उपलब्ध नहीं हैं। Login / Firestore Permission जांचें।",true);
+    else if(!directEntryAllowed())directEntryMessage(type,"Entry सेव करने के लिए Voucher Entry की Manage Permission चाहिए।",true);
+    else if($(key+"Msg").textContent.startsWith("Ledger या Voucher")||$(key+"Msg").textContent.startsWith("Entry सेव करने के लिए Voucher Entry"))directEntryMessage(type,"");
+  });
+  updateDirectEntryButtons();
+}
+
+async function saveDirectEntry(type){
+  if(directEntrySaving||tgVoucherBusy)return;
+  if(!directEntryAllowed()){directEntryMessage(type,"Voucher Entry की Manage Permission चाहिए।",true);return;}
+  if(!directEntryDataReady){directEntryMessage(type,"Ledger और Voucher रिकॉर्ड पहले लोड करें।",true);return;}
+  const key="direct"+type,form=$(key+"Form"),ledger=$(key+"Ledger").value,
+    date=$(key+"Date").value,raw=Number($(key+"Amount").value),
+    amount=Math.round(raw*100)/100,mode=$(key+"Mode").value,narration=$(key+"Note").value.trim();
+  const posting=directEntryPosting(type,mode,ledger,amount,$(key+"Account").value);
+  if(!form.reportValidity()||!date||!posting||!Number.isSafeInteger(Math.round(raw*100))||
+     !directEntryLedgers().some(l=>l.name===ledger)){
+    directEntryMessage(type,"सही Date, Cash/Bank, Ledger और राशि चुनें।",true);return;
+  }
+  directEntrySaving=true;
+  updateDirectEntryButtons();
+  directEntryMessage(type,"सेव हो रहा है…");
+  const inputs=form.querySelectorAll("input,select");
+  inputs.forEach(el=>el.disabled=true);
+  let saved=false;
+  try{
+    const voucherRef=doc(collection(db,"vouchers"));
+    const record={...posting,date,narration,
+      voucherNo:type.toUpperCase().slice(0,3)+"-"+voucherRef.id.slice(0,8).toUpperCase(),
+      createdAt:serverTimestamp(),createdBy:auth.currentUser.uid};
+    await setDoc(voucherRef,record);
+    saved=true;
+    // Keep exactly one posted voucher in memory until the next Firestore refresh.
+    const local={...record,id:voucherRef.id,createdAt:{seconds:Math.floor(Date.now()/1000)}};
+    vouchers=[...vouchers.filter(v=>v.id!==voucherRef.id),local];
+    $(key+"Amount").value="";
+    $(key+"Note").value="";
+    updateDirectEntryPreview(type);
+    render();
+    await load();
+    directEntryMessage(type,type+" सेव हो गया। Voucher No: "+record.voucherNo+
+      (directEntryDataReady?" — Cash/Bank और Ledger अपडेट हो गए।":" — रिपोर्ट दोबारा लोड करके जांचें।"));
+  }catch(e){
+    if(saved)directEntryMessage(type,type+" सेव हो चुका है, लेकिन रिपोर्ट Refresh नहीं हुई। दोबारा Entry न करें; पेज Reload करके जांचें।",true);
+    else directEntryMessage(type,"Entry सेव नहीं हुई: "+(e.message||e)+". दोबारा प्रयास से पहले Voucher Register जांचें।",true);
+  }finally{
+    inputs.forEach(el=>el.disabled=false);
+    directEntrySaving=false;
+    updateDirectEntryButtons();
+  }
+}
+
+["Payment","Receipt"].forEach(type=>{
+  const key="direct"+type;
+  $(key+"Form").addEventListener("submit",e=>{e.preventDefault();saveDirectEntry(type);});
+  ["Mode","Account","Ledger","Amount"].forEach(field=>$(key+field).addEventListener("input",()=>{if(field==="Mode")tgAccountOptions(type);updateDirectEntryPreview(type)}));
+});
+
+
+
 function renderAccountingEngine(){
+  renderDirectEntries();
 
   const cardLedgers=creditCards.map(c=>({name:ccVoucherLedgerName(c),group:"Credit Card Liability"}));
   const allVoucherLedgers=[...ledgers,...cardLedgers.filter(c=>!ledgers.some(l=>l.name===c.name))];
   const options='<option value="">Ledger चुनें</option>'+allVoucherLedgers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(l=>`<option value="${esc(l.name)}">${esc(l.name)} — ${esc(l.group||"")}</option>`).join("");
 
-  ["vDebitLedger","vCreditLedger"].forEach(id=>{const old=$(id).value;$(id).innerHTML=options;if(ledgers.some(l=>l.name===old))$(id).value=old});
+  ["vDebitLedger","vCreditLedger"].forEach(id=>{const old=$(id).value;$(id).innerHTML=options;if(allVoucherLedgers.some(l=>l.name===old))$(id).value=old});
 
   $("ledgerMasterRows").innerHTML=ledgers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(l=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.group||"-")}</td><td>${esc(l.nature||"-")}</td></tr>`).join("")||'<tr><td colspan="3">कोई Ledger नहीं मिला।</td></tr>';
 
-  $("voucherRows").innerHTML=vouchers.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(v=>`<tr><td>${esc(v.date||"-")}</td><td>${esc(v.voucherNo||"-")}</td><td>${esc(v.type||"")}</td><td>${esc(v.debitLedger)}</td><td>${esc(v.creditLedger)}</td><td>${money(v.amount)}</td><td>${esc(v.narration||"")}</td></tr>`).join("")||'<tr><td colspan="7">अभी कोई Double-Entry Voucher नहीं है।</td></tr>';
+  $("voucherRows").innerHTML=vouchers.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(v=>`<tr><td>${esc(v.date||"-")}</td><td>${esc(v.voucherNo||"-")}</td><td>${esc(v.type||"")}</td><td>${esc(v.debitLedger)}</td><td>${esc(v.creditLedger)}</td><td>${money(v.amount)}</td><td>${esc(v.narration||"")}</td><td>${tgCanEdit(v)?`<button type="button" data-tg-edit="${esc(v.id)}">Edit</button> <button type="button" data-tg-delete="${esc(v.id)}" class="secondary">Delete</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="8">अभी कोई Double-Entry Voucher नहीं है।</td></tr>';
 
   const balances=accountBalances();let td=0,tc=0;
+  tgRenderLedger(balances);tgShowQuality();
 
   $("trialBalanceRows").innerHTML=balances.map(b=>{const d=Math.max(0,b.net),c=Math.max(0,-b.net);td+=d;tc+=c;return `<tr><td>${esc(b.ledger.name)}</td><td>${esc(b.ledger.group||"")}</td><td>${d?money(d):"-"}</td><td>${c?money(c):"-"}</td></tr>`}).join("")||'<tr><td colspan="4">कोई Voucher नहीं है।</td></tr>';
 
@@ -2253,41 +2570,55 @@ function renderAccountingEngine(){
 
   let income=0,expense=0,assets=0,liabilities=0;
 
-  balances.forEach(b=>{const n=b.net,g=b.ledger.group||"",nature=b.ledger.nature||"";if(nature==="income"||/Income|Sales Accounts/.test(g))income+=-n;else if(nature==="expense"||/Expense|Purchase Accounts/.test(g))expense+=n;else if(["asset"].includes(nature)||/Cash-in-Hand|Bank Accounts|Assets|Debtors/.test(g))assets+=n;else if(["liability","capital"].includes(nature)||/Creditors|Liability|Capital/.test(g))liabilities+=-n;});
+  balances.forEach(b=>{const n=b.net,g=b.ledger.group||"",nature=b.ledger.nature||"";if(nature==="income"||/Income|Sales Accounts/.test(g))income+=-n;else if(nature==="expense"||/Expense|Purchase Accounts/.test(g))expense+=n;else if(nature==="asset"||/Cash-in-Hand|Bank Accounts|Assets|Debtors/.test(g))assets+=n;else if(["liability","capital"].includes(nature)||/Creditors|Liability|Capital/.test(g))liabilities+=-n;else if(n>=0)assets+=n;else liabilities-=n;});
 
   $("plIncome").textContent=money(income);$("plExpense").textContent=money(expense);$("plNet").textContent=money(income-expense);$("bsAssets").textContent=money(assets);$("bsLiabilities").textContent=money(liabilities+income-expense);
 
 }
 
 async function saveDoubleEntryVoucher(){
-
-  const type=$("vType").value,date=$("vDate").value||dateKey(),amount=Math.round(Number($("vAmount").value)*100)/100,mode=$("vMode").value,narration=$("vNarration").value.trim(),cardId=mode==="card"?$("vCard").value:"",selectedCard=creditCards.find(c=>c.id===cardId),debitLedger=$("vDebitLedger").value,creditLedger=mode==="card"&&selectedCard?ccVoucherLedgerName(selectedCard):$("vCreditLedger").value;
-
-  if(!debitLedger||!creditLedger||debitLedger===creditLedger||!Number.isFinite(amount)||amount<=0){say("दो अलग Ledgers चुनें और सही Amount भरें।",true);return}
-
-  if(type==="Contra"&&(!["Cash","Bank"].includes(debitLedger)||!["Cash","Bank"].includes(creditLedger))){say("Contra Voucher में Cash और Bank Ledger ही चुनें।",true);return}
-
-  if(type==="Receipt"&&debitLedger!==(mode==="bank"?"Bank":"Cash")){say("Receipt Voucher में चुने गए Payment Mode के अनुसार Debit Ledger Cash या Bank चुनें।",true);return}
-
-  if(type==="Payment"&&mode!=="card"&&creditLedger!==(mode==="bank"?"Bank":"Cash")){say("Payment Voucher में चुने गए Payment Mode के अनुसार Credit Ledger Cash या Bank चुनें।",true);return}
-  if(mode==="card"&&(type!=="Payment"||!selectedCard)){say("Credit Card भुगतान के लिए Payment Voucher और कार्ड चुनना जरूरी है।",true);return}
-
-  if(type==="Sales"&&(creditLedger!=="Sales"||!["Cash","Bank","Sundry Debtors"].includes(debitLedger))){say("Sales Voucher में Credit Ledger 'Sales' और Debit Ledger Cash/Bank/Sundry Debtors चुनें।",true);return}
-
-  if(type==="Purchase"&&(debitLedger!=="Purchase"||!["Cash","Bank","Sundry Creditors"].includes(creditLedger))){say("Purchase Voucher में Debit Ledger 'Purchase' और Credit Ledger Cash/Bank/Sundry Creditors चुनें।",true);return}
-
-  try{
-
-    const voucherRef=doc(collection(db,"vouchers"));
-
-    await setDoc(voucherRef,{voucherNo:type.toUpperCase().slice(0,3)+"-"+voucherRef.id.slice(0,8).toUpperCase(),type,date,amount,debitLedger,creditLedger,mode,narration,createdAt:serverTimestamp(),createdBy:auth.currentUser?.uid||""});
-    if(mode==="card"&&selectedCard){await addDoc(collection(db,"creditCardTransactions"),{cardId:selectedCard.id,cardLabel:ccCardLabel(selectedCard),bank:selectedCard.bank,last4:selectedCard.last4,type:"own",party:narration||debitLedger,amount,serviceCharge:0,reference:voucherRef.id,note:"Voucher Payment: "+debitLedger,date,ownerUid:auth.currentUser?.uid||"",createdAt:serverTimestamp(),voucherId:voucherRef.id});}
-
-    $("vAmount").value="";$("vNarration").value="";await load();say("Double-Entry Voucher सेव हो गया। Debit और Credit दोनों Ledgers अपडेट हो गए।");
-
-  }catch(e){say("Voucher सेव नहीं हुआ: "+e.message,true)}
-
+ if(tgVoucherBusy||directEntrySaving)return;
+ if(!auth.currentUser||!hasModuleAccess("voucherEntry","manage")||!directEntryDataReady){say("Voucher data must be loaded and Manage permission is required.",true);return}
+ const type=$("vType").value,date=$("vDate").value,raw=Number($("vAmount").value),amount=Math.round(raw*100)/100,mode=$("vMode").value,narration=$("vNarration").value.trim();
+ const selectedCard=mode==="card"?creditCards.find(c=>c.id===$("vCard").value):null;
+ const debitLedger=$("vDebitLedger").value,creditLedger=selectedCard?ccVoucherLedgerName(selectedCard):$("vCreditLedger").value;
+ const names=new Set([...ledgers.map(l=>l.name),...creditCards.map(ccVoucherLedgerName)]);
+ if(!date||!names.has(debitLedger)||!names.has(creditLedger)||debitLedger===creditLedger||!Number.isSafeInteger(Math.round(raw*100))||amount<=0){say("Date, two different ledgers and valid positive amount required.",true);return}
+ const liquid=n=>!!tgLiquidKind(n);
+ if(type==="Contra"&&(!liquid(debitLedger)||!liquid(creditLedger)||!["bank","cash"].includes(mode))){say("Contra: select two different Cash/Bank accounts.",true);return}
+ if(type==="Receipt"&&(!["cash","bank"].includes(mode)||tgLiquidKind(debitLedger)!==mode)){say("Receipt: Debit a ledger from the selected Cash/Bank group.",true);return}
+ if(type==="Payment"&&mode!=="card"&&(!["cash","bank"].includes(mode)||tgLiquidKind(creditLedger)!==mode)){say("Payment: Credit the selected Cash/Bank account.",true);return}
+ if(mode==="card"&&(type!=="Payment"||!selectedCard||!hasModuleAccess("creditCards","manage")||tgEditing)){say("Select a card and use new Payment Voucher with card manage permission.",true);return}
+ if((debitLedger.startsWith("Credit Card - ")||creditLedger.startsWith("Credit Card - "))&&mode!=="card"){say("Use Credit Card module for card bill payments and recoveries.",true);return}
+ if(type==="Sales"&&(creditLedger!=="Sales"||!["Cash","Bank","Sundry Debtors"].includes(debitLedger))){say("Sales: Credit Sales, debit Cash/Bank/Debtors. F8 for stock sale.",true);return}
+ if(type==="Purchase"&&(debitLedger!=="Purchase"||!["Cash","Bank","Sundry Creditors"].includes(creditLedger))){say("Purchase: Debit Purchase, credit Cash/Bank/Creditors. F9 for stock purchase.",true);return}
+ if(["Sales","Purchase"].includes(type)&&!confirm("Accounting-only voucher: stock and customer-specific records will NOT change. Continue?"))return;
+ const original=tgEditing?vouchers.find(v=>v.id===tgEditing):null;
+ if(tgEditing&&!tgCanEdit(original)){say("This voucher cannot be edited.",true);return}
+ tgVoucherBusy=true;$("saveVoucher").disabled=true;
+ let committed=false;
+ try{
+   const ref=original?doc(db,"vouchers",original.id):doc(collection(db,"vouchers"));
+   const record={voucherNo:original?.voucherNo||type.toUpperCase().slice(0,3)+"-"+ref.id.slice(0,8).toUpperCase(),type,date,amount,debitLedger,creditLedger,mode,narration};
+   const cardRef=selectedCard?doc(collection(db,"creditCardTransactions")):null;
+   await runTransaction(db,async tx=>{
+     if(original){
+       const snap=await tx.get(ref);
+       if(!snap.exists()||!tgSameVoucher(original,snap.data()))throw new Error("Voucher was changed elsewhere; refresh first.");
+       tx.update(ref,{...record,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid});
+     }else{
+       tx.set(ref,{...record,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});
+       if(cardRef)tx.set(cardRef,{cardId:selectedCard.id,cardLabel:ccCardLabel(selectedCard),bank:selectedCard.bank,last4:selectedCard.last4,type:"own",party:narration||debitLedger,amount,serviceCharge:0,reference:ref.id,note:"Voucher Payment: "+debitLedger,date,ownerUid:auth.currentUser.uid,createdAt:serverTimestamp(),voucherId:ref.id});
+     }
+   });
+   committed=true;
+   tgCancelEdit();$("vAmount").value="";$("vNarration").value="";
+   await load();say("Voucher saved: "+record.voucherNo);
+ }catch(e){say(committed?"Voucher saved; refresh reports before making another entry.":"Voucher was not saved: "+e.message,true)}
+ finally{tgVoucherBusy=false;$("saveVoucher").disabled=false}
 }
+
+
 
 function updateVoucherCardField(){const wrap=$("vCardWrap");if(wrap)wrap.classList.toggle("hidden",$("vMode").value!=="card");}
 $("vMode").addEventListener("change",updateVoucherCardField);
@@ -2295,138 +2626,37 @@ $("vType").addEventListener("change",()=>{if($("vType").value!=="Payment"&&$("vM
 updateVoucherCardField();
 $("saveVoucher").onclick=saveDoubleEntryVoucher;
 
-$("addLedger").onclick=async()=>{const name=$("newLedgerName").value.trim(),group=$("newLedgerGroup").value;if(!name){say("Ledger का नाम भरें।",true);return}if(ledgers.some(l=>l.name.toLowerCase()===name.toLowerCase())){say("इस नाम का Ledger पहले से है।",true);return}const nature=/Suspense/.test(group)?"suspense":/Income|Sales/.test(group)?"income":/Expense|Purchase/.test(group)?"expense":/Creditors|Liability/.test(group)?"liability":/Capital/.test(group)?"capital":"asset";try{const id="ledger_"+Date.now();await setDoc(doc(db,"ledgers",id),{name,group,nature,system:false,createdAt:serverTimestamp()});$("newLedgerName").value="";await load();say("नया Ledger बन गया।")}catch(e){say("Ledger सेव नहीं हुआ: "+e.message,true)}};
+$("addLedger").onclick=async()=>{if(!auth.currentUser||!hasModuleAccess("ledgerMasters","manage")){say("Ledger manage permission required.",true);return}const name=$("newLedgerName").value.trim(),group=$("newLedgerGroup").value;if(!name){say("Ledger का नाम भरें।",true);return}if(ledgers.some(l=>l.name.toLowerCase()===name.toLowerCase())){say("इस नाम का Ledger पहले से है।",true);return}const nature=/Suspense/.test(group)?"suspense":/Income|Sales/.test(group)?"income":/Expense|Purchase/.test(group)?"expense":/Creditors|Liability/.test(group)?"liability":/Capital/.test(group)?"capital":"asset";try{const id="ledger_"+Date.now();await setDoc(doc(db,"ledgers",id),{name,group,nature,system:false,createdAt:serverTimestamp()});$("newLedgerName").value="";await load();say("नया Ledger बन गया।")}catch(e){say("Ledger सेव नहीं हुआ: "+e.message,true)}};
 
 
 
 function buildDayBook(){
-
-  const rows=[];
-
-  vouchers.forEach(v=>rows.push({date:v.date||"",type:v.type+" Voucher",particulars:(v.debitLedger+" Dr / "+v.creditLedger+" Cr — "+(v.narration||"")),out:Number(v.amount||0),in:Number(v.amount||0),mode:v.mode||"credit"}));
-
-  allSales.forEach(x=>rows.push({date:x.dateKey||x.date||"",type:"Sales",particulars:`${x.customerName||"Cash Customer"} — ${x.itemName||"सामान"}`,out:0,in:Number(x.paidAmount??x.total??0),mode:x.paymentMode||"-"}));
-
-  allPurchases.forEach(x=>rows.push({date:x.dateKey||x.date||"",type:"Purchase",particulars:x.supplierName||x.partyName||"Supplier",out:Number(x.total||0),in:0,mode:x.paymentMode||"-"}));
-
-  allFees.forEach(x=>rows.push({date:x.dateKey||"",type:"Library Fee Receipt",particulars:x.studentName||"विद्यार्थी",out:0,in:Number(x.amount||0),mode:x.paymentMode||"cash"}));
-
-  customerReceipts.forEach(x=>rows.push({date:x.dateKey||"",type:"Customer Receipt",particulars:x.customerName||"Customer",out:0,in:Number(x.amount||0),mode:x.paymentMode||"-"}));
-
-  cashTransactions.forEach(x=>rows.push({date:x.dateKey||"",type:x.type==="bank_deposit"?"Contra / Bank Deposit":"Expense",particulars:x.note||x.bankName||"Cash Transaction",out:Number(x.amount||0),in:0,mode:x.type==="bank_deposit"?"Cash to Bank":"cash"}));
-
-  creditCardBillPayments.forEach(x=>{
-    const card=creditCards.find(c=>c.id===x.cardId);
-    if(Number(x.amount||0)>0)rows.push({date:x.date||"",type:"Credit Card Bill Payment",particulars:(card?ccCardLabel(card):x.cardLabel||"Credit Card")+" Bill Payment",out:Number(x.amount||0),in:0,mode:x.mode||"Bank"});
-  });
-
-  partyPayments.forEach(x=>rows.push({date:x.dateKey||"",type:"Party Payment",particulars:x.partyName||"Party",out:Number(x.amount||0),in:0,mode:x.paymentMode||"-"}));
-
-  rows.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-
-  const from=$("dayFrom")?.value||"",to=$("dayTo")?.value||"";
-
-  const filtered=rows.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to));
-
-  if($("dayBookRows"))$("dayBookRows").innerHTML=filtered.map(x=>`<tr><td>${esc(x.date||"-")}</td><td>${esc(x.type)}</td><td>${esc(x.particulars)}</td><td>${x.out?money(x.out):"-"}</td><td>${x.in?money(x.in):"-"}</td><td>${esc(x.mode)}</td></tr>`).join("")||'<tr><td colspan="6">इस अवधि में कोई Voucher नहीं मिला।</td></tr>';
-
+ const from=$("dayFrom")?.value||"",to=$("dayTo")?.value||"";
+ const events=tgJournal(tgJournalData()).events.filter(e=>(!from||e.date>=from)&&(!to||e.date<=to)).reverse();
+ $("dayBookRows").innerHTML=events.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.type)}</td><td>${esc(e.particulars)}<br><small>${esc(e.lines.map(l=>l.ledger+" "+(l.debit?"Dr ":"Cr ")+money(l.debit||l.credit)).join(" / "))}</small></td><td>${money(e.lines.reduce((s,l)=>s+l.debit,0))}</td><td>${money(e.lines.reduce((s,l)=>s+l.credit,0))}</td><td>${esc(e.mode||"-")}</td></tr>`).join("")||'<tr><td colspan="6">इस अवधि में कोई लेन-देन नहीं है।</td></tr>';
 }
+
 
 function buildBookEntries(book){
-
-  const rows=[];
-
-  const isBank=book==="bank";
-
-  const matches=mode=>isBank?BANK_MODES.includes(mode):mode==="cash";
-
-  voucherPostingRows().forEach(r=>{if((isBank&&r.ledger==="Bank")||(!isBank&&r.ledger==="Cash")){rows.push({date:r.date,particulars:r.particulars,voucher:r.type,debit:r.debit,credit:r.credit})}});
-
-  allSales.forEach(x=>{if(matches(x.paymentMode||"cash")){const amount=Number(x.paidAmount??(x.paymentMode==="credit"?0:(x.total||0)));if(amount)rows.push({date:x.dateKey||x.date||"",particulars:(x.customerName||"Cash Customer")+" — "+(x.itemName||"Sales"),voucher:"Sales",debit:amount,credit:0})}});
-
-  allFees.forEach(x=>{if(matches(x.paymentMode||"cash")){const amount=Number(x.amount||0);if(amount)rows.push({date:x.dateKey||"",particulars:x.studentName||"Library Fee",voucher:"Receipt",debit:amount,credit:0})}});
-
-  customerReceipts.forEach(x=>{if(matches(x.paymentMode||"cash")){const amount=Number(x.amount||0);if(amount)rows.push({date:x.dateKey||"",particulars:x.customerName||"Customer Receipt",voucher:"Receipt",debit:amount,credit:0})}});
-
-  allPurchases.forEach(x=>{if(matches(x.paymentMode||"cash")){const amount=Number(x.paidAmount ?? (x.paymentMode==="credit" ? 0 : (x.total || 0)));if(amount)rows.push({date:x.dateKey||x.date||"",particulars:x.supplierName||x.supplier||"Supplier",voucher:"Purchase",debit:0,credit:amount})}});
-
-  partyPayments.forEach(x=>{if(matches(x.paymentMode||"cash")){const amount=Number(x.amount||0);if(amount)rows.push({date:x.dateKey||"",particulars:(x.partyName||"Party")+" — "+(x.note||"Payment"),voucher:"Payment",debit:0,credit:amount})}});
-
-  // Loan principal disbursement reduces the selected Cash/Bank balance.
-  loans.forEach(x=>{if(matches(x.disbursementMode||"cash")){const amount=Number(x.principal||0);if(amount)rows.push({date:x.startDate||"",particulars:(x.name||"Loan")+" — Loan दिया",voucher:"Loan Payment",debit:0,credit:amount})}});
-  // Loan repayments received increase the selected Cash/Bank balance.
-  loanTransactions.forEach(x=>{if(matches(x.receiptMode||"cash")){const amount=Number(x.amount||0);if(amount)rows.push({date:x.date||"",particulars:(loans.find(l=>l.id===x.loanId)?.name||"Loan")+" — Loan वापसी",voucher:"Loan Receipt",debit:amount,credit:0})}});
-
-  // Credit card bill payment को उसी source account की Book में payment दिखाएँ.
-  creditCardBillPayments.forEach(x=>{
-    const amount=Number(x.amount||0);
-    const mode=String(x.mode||"Bank").toLowerCase();
-    const isCash=mode==="cash";
-    if(amount>0 && (isBank?!isCash:isCash)){
-      const card=creditCards.find(c=>c.id===x.cardId);
-      rows.push({date:x.date||"",particulars:(card?ccCardLabel(card):x.cardLabel||"Credit Card")+" Bill Payment",voucher:"Credit Card Bill Payment",debit:0,credit:amount});
-    }
-  });
-
-  cashTransactions.forEach(x=>{
-
-    const amount=Number(x.amount||0);if(!amount)return;
-
-    if(x.type==="bank_deposit"){
-
-      rows.push({date:x.dateKey||"",particulars:"Cash जमा — "+(x.bankName||"Bank"),voucher:isBank?"Contra (Receipt)":"Contra (Payment)",debit:isBank?amount:0,credit:isBank?0:amount});
-
-    }else if(!isBank){rows.push({date:x.dateKey||"",particulars:x.note||"Cash Expense",voucher:"Payment",debit:0,credit:amount})}
-
-  });
-
-  return rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-
+ return ledgerPostingRows().filter(r=>tgLiquidKind(r.ledger)===book).map(r=>({...r,voucher:r.type,particulars:r.ledger+" · "+r.particulars}));
 }
+
 
 function renderBook(book){
-
-  const prefix=book==="bank"?"bank":"cash";
-  const from=$(prefix+"From")?.value||"",to=$(prefix+"To")?.value||"";
-
-  // सभी transactions से पूरे खाते का Closing Balance निकालें।
-  // Date Filter केवल चुनी हुई अवधि की rows और receipts/payments पर लागू होगा।
-  const rows=buildBookEntries(book);
-  const filtered=rows.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to));
-
-  let opening=0,bal=0,ins=0,outs=0;
-
-  if(book==="bank"){
-    // चुनी हुई अवधि से पहले की सभी entries Opening Balance बनेंगी।
-    opening=from
-      ? rows.filter(x=>x.date<from).reduce((sum,x)=>sum+Number(x.debit||0)-Number(x.credit||0),0)
-      : 0;
-    bal=opening;
-  }
-
-  const html=filtered.map(x=>{
-    bal+=Number(x.debit||0)-Number(x.credit||0);
-    ins+=Number(x.debit||0);
-    outs+=Number(x.credit||0);
-    return `<tr><td>${esc(x.date||"-")}</td><td>${esc(x.particulars)}</td><td>${esc(x.voucher)}</td><td>${x.debit?money(x.debit):"-"}</td><td>${x.credit?money(x.credit):"-"}</td><td><b>${money(bal)}</b></td></tr>`;
-  }).join("");
-
-  $(prefix+"BookRows").innerHTML=html||'<tr><td colspan="6">इस अवधि में कोई लेन-देन नहीं है।</td></tr>';
-
-  $(prefix+"BookIn").textContent=money(ins);
-  $(prefix+"BookOut").textContent=money(outs);
-
-  if(book==="bank"){
-    // Closing Bank हमेशा सभी dates की सभी entries से निकलेगा; filter से नहीं बदलेगा।
-    const closing=rows.reduce((sum,x)=>sum+Number(x.debit||0)-Number(x.credit||0),0);
-    const openingEl=$("bankBookOpening");
-    if(openingEl)openingEl.textContent=money(opening);
-    $("bankBookClosing").textContent=money(closing);
-  }else{
-    $("cashBookClosing").textContent=money(bal);
-  }
-
+ const prefix=book==="bank"?"bank":"cash",from=$(prefix+"From")?.value||"",to=$(prefix+"To")?.value||"";
+ const rows=buildBookEntries(book),selected=rows.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to));
+ const opening=from?tgBalance(rows.filter(x=>x.date<from)):0;
+ let running=Math.round(opening*100),ins=0,outs=0;
+ $(prefix+"BookRows").innerHTML=selected.map(x=>{
+  running+=Math.round(x.debit*100)-Math.round(x.credit*100);ins+=Math.round(x.debit*100);outs+=Math.round(x.credit*100);
+  return `<tr><td>${esc(x.date)}</td><td>${esc(x.particulars)}</td><td>${esc(x.voucher)}</td><td>${x.debit?money(x.debit):"-"}</td><td>${x.credit?money(x.credit):"-"}</td><td><b>${money(running/100)}</b></td></tr>`;
+ }).join("")||'<tr><td colspan="6">इस अवधि में कोई लेन-देन नहीं है।</td></tr>';
+ $(prefix+"BookIn").textContent=money(ins/100);
+ $(prefix+"BookOut").textContent=money(outs/100);
+ $(prefix+"BookOpening").textContent=money(opening);
+ $(prefix+"BookClosing").textContent=money(tgBalance(rows));
 }
+
 
 // Excel-compatible CSV export (UTF-8 BOM keeps Hindi text readable in Excel).
 function exportExcelCSV(filename, headers, rows){
@@ -3247,7 +3477,7 @@ $("saveReceipt").onclick=async()=>{
       const due=libraryFeeDue(s);
       if(due<=0){say("इस विद्यार्थी की फीस अभी पूरी जमा है।",true);return}
       if(amount>due+0.009){say("जमा राशि कुल बकाया से अधिक है: "+money(due),true);return}
-      await addDoc(collection(db,"payments"),{studentId:id,studentName:s.name,amount,paymentMode:mode,paymentDate:serverTimestamp(),month:month(),monthsCovered:libraryMonthsDue(s),status:"paid",note:"Library fee payment"});
+      await addDoc(collection(db,"payments"),{studentId:id,studentName:s.name,amount,paymentMode:mode,dateKey:tgPaymentDateKey(new Date()),paymentDate:serverTimestamp(),month:month(),monthsCovered:libraryMonthsDue(s),status:"paid",note:"Library fee payment"});
 
       $("receiptAmount").value="";await load();say("Library विद्यार्थी की फीस खाते में जमा हो गई।");
 
@@ -3384,7 +3614,7 @@ async function markFeePaid(id){
   if(!s||amount<=0)return;
   if(!confirm(`${s.name} की Joining Date से अब तक की बकाया फीस ${money(amount)} Cash में Paid दर्ज करें?`))return;
   try{
-    await addDoc(collection(db,"payments"),{studentId:id,studentName:s.name,amount,paymentMode:"cash",paymentDate:serverTimestamp(),month:month(),monthsCovered:libraryMonthsDue(s),status:"paid",note:"Joining date se accumulated library fee"});
+    await addDoc(collection(db,"payments"),{studentId:id,studentName:s.name,amount,paymentMode:"cash",dateKey:tgPaymentDateKey(new Date()),paymentDate:serverTimestamp(),month:month(),monthsCovered:libraryMonthsDue(s),status:"paid",note:"Joining date se accumulated library fee"});
     await load();window.open(wa(s.phone,`नमस्ते ${s.name}, आपकी Technical Library की बकाया फीस ${money(amount)} प्राप्त हो गई है। धन्यवाद! - Technical Library`),"_blank","noopener");say("बकाया फीस जमा हो गई। WhatsApp में Send दबाकर धन्यवाद संदेश भेजें।");
   }catch(e){say(e.message,true)}
 }
@@ -4583,6 +4813,126 @@ $("ccSaveRecovery")?.addEventListener("click",saveCreditCardRecovery);
 $("ccSaveBill")?.addEventListener("click",saveCreditCardBill);
 $("ccType")?.addEventListener("change",()=>{$("ccTxnMsg").textContent=$("ccType").value==="customer"?"ग्राहक के लिए भुगतान: पूरी राशि ग्राहक से वसूल होगी; Service Charge ₹0।":"आपका निजी / व्यवसायिक खर्च: ग्राहक से वसूली नहीं बनेगी; Service Charge ₹0।"});
 // ================= END CREDIT CARD ACCOUNTING =================
+
+// Keyboard-first workspace (same Firebase project, original roles).
+let tgEditing=null,tgVoucherBusy=false;
+function tgCanEdit(v){
+ return !!v&&!!auth.currentUser&&currentUserRole==="admin"&&hasModuleAccess("voucherEntry","manage")&&directEntryDataReady&&v.mode!=="card"&&!creditCardTransactions.some(x=>x.voucherId===v.id)&&![v.debitLedger,v.creditLedger].some(n=>String(n||"").startsWith("Credit Card - "));
+}
+function tgSameVoucher(a,b){return ["type","date","amount","debitLedger","creditLedger","mode","narration","voucherNo"].every(k=>(a[k]??"")===(b[k]??""))}
+function tgCancelEdit(){tgEditing=null;$("tgVoucherEdit").classList.add("hidden");$("tgCancelVoucher").classList.add("hidden");$("saveVoucher").textContent="Voucher सेव करें";}
+function tgOpen(target,focus){
+ const btn=document.querySelector('.tabs [data-target="'+target+'"]');
+ if(!btn||btn.classList.contains("hidden")){say("This module is unavailable for your account.",true);return false}
+ btn.closest("details")?.setAttribute("open","");
+ btn.click();
+ if($(target)?.classList.contains("hidden"))return false;
+ window.scrollTo(0,0);
+ if(focus)$(focus)?.focus();
+ return true;
+}
+function tgActive(){return [...document.querySelectorAll("#app .section")].find(s=>!s.classList.contains("hidden"))?.id;}
+function tgVoucherType(type){
+ if(tgEditing&&!confirm("Cancel unsaved voucher edit?"))return;
+ if(!tgOpen("voucherEntry","vDate"))return;
+ tgCancelEdit();
+ $("vType").value=type;$("vMode").value=type==="Journal"?"credit":"cash";
+ $("vAmount").value="";$("vNarration").value="";
+ $("vDebitLedger").value=type==="Contra"?"Bank":"";
+ $("vCreditLedger").value=type==="Contra"?"Cash":"";
+ updateVoucherCardField();
+}
+function tgLedgerOptions(){
+ const names=accountBalances().map(x=>x.ledger.name).sort((a,b)=>a.localeCompare(b));
+ const s=$("tgLedgerSelect"),old=s.value;
+ s.innerHTML='<option value="">Select Ledger</option>'+names.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");
+ s.value=names.includes(old)?old:"";
+}
+function tgLedgerStatement(){
+ const account=$("tgLedgerSelect").value,from=$("tgLedgerFrom").value,to=$("tgLedgerTo").value;
+ if(!account)return {account,opening:0,closing:0,rows:[]};
+ const postings=ledgerPostingRows().filter(x=>x.ledger===account),opening=from?tgBalance(postings.filter(x=>x.date<from)):0;
+ let running=Math.round(opening*100);
+ const rows=postings.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to)).map(x=>{running+=Math.round(x.debit*100)-Math.round(x.credit*100);return {...x,running:running/100}});
+ return {account,opening,closing:running/100,rows};
+}
+function tgDrCr(n){return money(Math.abs(n))+(n<0?" Cr":n>0?" Dr":"")}
+function tgRenderLedger(balances){
+ tgLedgerOptions();
+ const st=tgLedgerStatement();
+ $("tgLedgerTotals").textContent=st.account?"Opening: "+tgDrCr(st.opening)+" | Period Closing: "+tgDrCr(st.closing):"Select a ledger";
+ $("tgLedgerRows").innerHTML=st.rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.particulars)}</td><td>${esc(r.type)}</td><td>${r.debit?money(r.debit):"-"}</td><td>${r.credit?money(r.credit):"-"}</td><td>${tgDrCr(r.running)}</td></tr>`).join("")||'<tr><td colspan="6">No records for selected ledger / period.</td></tr>';
+}
+["tgLedgerSelect","tgLedgerFrom","tgLedgerTo"].forEach(id=>$(id).addEventListener("change",()=>tgRenderLedger()));
+$("ledgerSummaryRows").addEventListener("click",e=>{const tr=e.target.closest("tr");if(!tr||!tr.cells[0])return;const name=tr.cells[0].textContent.trim();if([...$("tgLedgerSelect").options].some(o=>o.value===name)){$("tgLedgerSelect").value=name;tgRenderLedger();$("tgLedgerSelect").scrollIntoView({block:"center"});}});
+$("tgLedgerCSV").onclick=()=>{const st=tgLedgerStatement();if(!st.account)return;exportExcelCSV("TG_Ledger_Statement.csv",["Date","Ledger","Particulars","Type","Debit","Credit","Running balance (Dr positive)"],[["",st.account,"Opening","","","",st.opening],...st.rows.map(r=>[r.date,st.account,r.particulars,r.type,r.debit,r.credit,r.running])])};
+$("tgRefresh").onclick=()=>load();
+$("tgBackup").onclick=()=>{
+ if(currentUserRole!=="admin"||!tgAccountingLoaded||tgAccountingMissing.length){say("Complete accounting records and Admin access are required.",true);return}
+ const data={format:"TG-ERP-accounting-export-v1",exportedAt:new Date().toISOString(),ledgers,customers,products,...tgJournalData()};
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob);
+ const a=document.createElement("a");a.href=url;a.download="TG_Accounting_Backup_"+dateKey()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+$("tgCancelVoucher").onclick=()=>{tgCancelEdit();$("vAmount").value="";$("vNarration").value=""};
+$("voucherRows").addEventListener("click",async e=>{
+ const edit=e.target.closest("[data-tg-edit]"),del=e.target.closest("[data-tg-delete]");if(!edit&&!del)return;
+ const original=vouchers.find(v=>v.id===(edit?.dataset.tgEdit||del?.dataset.tgDelete));if(!tgCanEdit(original)||tgVoucherBusy||directEntrySaving)return;
+ if(edit){
+   if(tgEditing&&!confirm("Replace unsaved voucher edit?"))return;
+   tgEditing=original.id;["Type","Date","Amount","Mode","DebitLedger","CreditLedger","Narration"].forEach(k=>{$("v"+k).value=original[k[0].toLowerCase()+k.slice(1)]??""});
+   updateVoucherCardField();$("tgVoucherEdit").textContent="Editing "+original.voucherNo+" — existing voucher will be replaced, not duplicated.";$("tgVoucherEdit").classList.remove("hidden");$("tgCancelVoucher").classList.remove("hidden");$("saveVoucher").textContent="Update Voucher";$("vAmount").focus();window.scrollTo(0,0);return;
+ }
+ if(!confirm("Delete voucher "+original.voucherNo+"? This removes its accounting effect."))return;
+ tgVoucherBusy=true;let committed=false;
+ try{
+  const ref=doc(db,"vouchers",original.id);
+  await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists()||!tgSameVoucher(original,snap.data()))throw new Error("Voucher changed. Refresh records.");tx.delete(ref)});
+  committed=true;if(tgEditing===original.id)tgCancelEdit();await load();say("Voucher deleted.");
+ }catch(err){say(committed?"Deleted. Refresh reports.":err.message,true)}finally{tgVoucherBusy=false}
+});
+const tgGoItems=[["accounting","Dashboard"],["voucherEntry","Accounting Voucher"],["ledgerMasters","Ledger Master"],["directPayment","Payment"],["directReceipt","Receipt"],["shopSales","Sales / Stock Invoice"],["shopPurchases","Purchase / Stock Invoice"],["daybook","Day Book"],["cashbook","Cash Book"],["bankbook","Bank Book"],["ledgerbook","Ledger Statement"],["trialBalance","Trial Balance / Financial Reports"],["creditCards","Credit Cards"],["loans","Loans"],["customers","Customer Accounts"],["stock","Stock"],["library","Library fees"]];
+function tgRenderGo(){
+ const q=$("tgGoSearch").value.toLowerCase();
+ $("tgGoOptions").innerHTML=tgGoItems.filter(([target,label])=>label.toLowerCase().includes(q)&&!document.querySelector('.tabs [data-target="'+target+'"]')?.classList.contains("hidden")).map(([target,label])=>`<button type="button" data-tg-go="${target}" style="display:block;width:100%;text-align:left;margin:4px 0">${label}</button>`).join("");
+}
+$("tgGoSearch").oninput=tgRenderGo;
+$("tgGoSearch").onkeydown=e=>{if(e.key==="Enter"){$("tgGoOptions").querySelector("button")?.click();e.preventDefault()}};
+$("tgGoOptions").onclick=e=>{const b=e.target.closest("[data-tg-go]");if(b){$("tgGo").close();tgOpen(b.dataset.tgGo)}};
+$("tgGoClose").onclick=()=>$("tgGo").close();
+function tgCommand(key){
+ if(!auth.currentUser||$("app").classList.contains("hidden")||currentUserRole==="customer")return false;
+ if(!$("saleSuccessPopup").classList.contains("hidden")||!$("stockPopup").classList.contains("hidden"))return false;
+ const active=tgActive();
+ switch(key){
+ case "F2": {const id=active==="directPayment"?"directPaymentDate":active==="directReceipt"?"directReceiptDate":active==="voucherEntry"?"vDate":null;if(id){$(id).focus();try{$(id).showPicker()}catch{}}else say("Open a Voucher, Payment or Receipt to change its date.");return true}
+ case "F4":tgVoucherType("Contra");return true;
+ case "F5":tgOpen("directPayment","directPaymentMode");return true;
+ case "F6":tgOpen("directReceipt","directReceiptMode");return true;
+ case "F7":tgVoucherType("Journal");return true;
+ case "F8":tgOpen("shopSales","saleItem");return true;
+ case "F9":tgOpen("shopPurchases","purchaseItem");return true;
+ case "Alt+C":tgOpen("ledgerMasters","newLedgerName");return true;
+ case "Alt+G":if(!$("tgGo").open){$("tgGoSearch").value="";tgRenderGo();$("tgGo").showModal();$("tgGoSearch").focus()}return true;
+ case "Ctrl+S":case "Ctrl+A":{
+ const clicks={voucherEntry:"saveVoucher",directPayment:"directPaymentSave",directReceipt:"directReceiptSave",ledgerMasters:"addLedger",shopSales:"saveSale",shopPurchases:"savePurchase"};
+ if(clicks[active]){if(active==="voucherEntry"||active.startsWith("direct")||hasModuleAccess(active,"manage"))$(clicks[active])?.click();else say("Manage permission required.",true);return true}return false}
+ case "Alt+D":if(active==="voucherEntry"&&tgEditing){[...$("voucherRows").querySelectorAll("[data-tg-delete]")].find(b=>b.dataset.tgDelete===tgEditing)?.click();return true}return false;
+ case "Escape":if($("tgGo").open){$("tgGo").close();return true}if(active==="voucherEntry"&&tgEditing){if(confirm("Cancel unsaved edit?"))tgCancelEdit();return true}if(active!=="accounting"){tgOpen("accounting");return true}return false;
+ default:return false;
+ }
+}
+$("tgKeyboardBar").onclick=e=>{const b=e.target.closest("[data-tgkey]");if(b)tgCommand(b.dataset.tgkey)};
+document.addEventListener("keydown",e=>{
+ if(e.repeat||e.defaultPrevented||!auth.currentUser||$("app").classList.contains("hidden"))return;
+ const key=e.ctrlKey&&!e.altKey&&!e.shiftKey?"Ctrl+"+e.key.toUpperCase():e.altKey&&!e.ctrlKey&&!e.shiftKey?"Alt+"+e.key.toUpperCase():!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey?e.key:"";
+ if($("tgGo").open&&key!=="Escape")return;
+ if(key==="Ctrl+A"&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return; // don't break text selection
+ if(tgCommand(key)){e.preventDefault();e.stopPropagation();return}
+ if(key==="Enter"&&/INPUT|SELECT/.test(e.target.tagName)&&!["button","submit","checkbox","radio","file","date"].includes(e.target.type)&&["voucherEntry","directPayment","directReceipt","ledgerMasters"].includes(tgActive())){
+   const section=$(tgActive()),fields=[...section.querySelectorAll("input,select,textarea,button")].filter(x=>!x.disabled&&x.getClientRects().length&&x.type!=="button");
+   const i=fields.indexOf(e.target);if(i>=0&&i+1<fields.length){e.preventDefault();fields[i+1].focus()}
+ }
+},true);
 
 </script>
 
