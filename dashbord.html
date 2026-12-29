@@ -1143,7 +1143,19 @@ th{background:#edf2f6}
     <div><label>जमा तारीख</label><input type="date" id="ccRecoveryDate"></div>
     <div><label>Reference / UTR</label><input id="ccRecoveryRef" placeholder="वैकल्पिक"></div>
     <div><button type="button" id="ccSaveRecovery">वसूली सेव करें</button></div>
-  </div></div>
+  </div><p class="muted">केवल नया वास्तविक भुगतान यहाँ दर्ज करें। उधार बही में पहले से जमा राशि के लिए नीचे रसीद का मिलान करें।</p></div>
+  <div class="card hidden" id="ccReceiptLinkPanel"><h3>उधार बही की जमा रसीद से कार्ड वसूली मिलाएँ</h3>
+    <p class="muted">पहले से जमा रसीद में कार्ड का बकाया शामिल है तो यहाँ मिलान करें। Cash/Bank में नई Receipt नहीं बनेगी। सामान्य उधार की रसीद को कार्ड से न जोड़ें। यह मिलान कार्ड की वसूली रिपोर्ट में लागू होगा।</p>
+    <p class="muted hidden" id="ccLinkWarning" style="color:#b91c1c"></p>
+    <div class="row">
+      <div style="flex:2 1 260px"><label for="ccLinkReceipt">पुरानी जमा रसीद</label><select id="ccLinkReceipt"></select></div>
+      <div style="flex:2 1 240px"><label for="ccLinkTxn">कार्ड का ग्राहक खर्च</label><select id="ccLinkTxn"></select></div>
+      <div><label for="ccLinkAmount">इस रसीद में कार्ड वसूली ₹</label><input id="ccLinkAmount" type="number" min="0.01" step="0.01" placeholder="0.00"></div>
+      <div><button type="button" id="ccLinkSave" disabled>मिलान सेव करें</button></div>
+      <div><button type="button" id="ccLinkUndo" disabled>रसीद का मिलान हटाएँ</button></div>
+    </div>
+    <p class="muted" id="ccLinkMax">पहले जमा रसीद चुनें।</p><p id="ccLinkMsg" role="status" aria-live="polite"></p>
+  </div>
   <div class="card"><h3>🏦 Credit Card Bill भुगतान दर्ज करें</h3><div class="row">
     <div><label>कार्ड</label><select id="ccBillCard"></select></div>
     <div><label>भुगतान तारीख</label><input type="date" id="ccBillDate"></div>
@@ -2971,7 +2983,7 @@ function tgLiveApply(insideLoad=false){
 }
 function tgLiveEditing(){
  const active=document.activeElement;
- return !!(document.hidden||document.querySelector("dialog[open]")||active?.matches("input, select, textarea, [contenteditable=true]")||tgEditing||tgVoucherBusy||directEntrySaving||tgV4Busy||tgCustomerEditorSaving||tgReminderChecking);
+ return !!(document.hidden||document.querySelector("dialog[open]")||active?.matches("input, select, textarea, [contenteditable=true]")||tgEditing||tgVoucherBusy||directEntrySaving||tgV4Busy||tgCustomerEditorSaving||tgReminderChecking||tgCCLinkBusy);
 }
 function tgLiveSchedule(){
  if(!tgLiveActive||!tgLiveDirty.size||!tgV4Admin()||tgLiveTimer||tgLiveLoads)return;
@@ -3221,24 +3233,182 @@ function renderLedgerSummary(){
 function ccCardLabel(card){return `${card.bank} •••• ${card.last4}`}
 function ccVoucherLedgerName(card){return `Credit Card - ${ccCardLabel(card)}`}
 function ccNumber(n){return Math.max(0,Number(n||0))}
-function ccTransactionDue(transaction){
-  if(transaction.type!=="customer")return 0;
-  const same=creditCardTransactions.filter(x=>x.type==="customer"&&x.party===transaction.party&&x.cardId===transaction.cardId).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
-  let recovered=creditCardRecoveries.filter(r=>r.party===transaction.party&&r.cardId===transaction.cardId).reduce((a,r)=>a+ccNumber(r.amount),0);
-  for(const item of same){const balance=ccNumber(item.amount);const applied=Math.min(balance,recovered);if(item.id===transaction.id)return Math.max(0,balance-applied);recovered-=applied;}
-  return ccNumber(transaction.amount);
+// TG_CC_RECEIPT_LINK_V1: reconciliation only; the original Cash/Bank posting is never duplicated.
+function tgCCPaise(value){
+ const n=Number(value),p=Math.round(n*100);
+ return value!==null&&value!==undefined&&value!==""&&Number.isSafeInteger(p)&&p>=0&&Math.abs(n*100-p)<0.0001?p:0;
 }
-function ccTotals(cardId){
-  const tx=creditCardTransactions.filter(x=>!cardId||x.cardId===cardId);
-  const bills=creditCardBillPayments.filter(x=>!cardId||x.cardId===cardId);
-  const rec=creditCardRecoveries.filter(x=>!cardId||x.cardId===cardId);
-  const customerSpend=tx.filter(x=>x.type==="customer").reduce((a,x)=>a+ccNumber(x.amount),0);
-  const ownSpend=tx.filter(x=>x.type!=="customer").reduce((a,x)=>a+ccNumber(x.amount),0);
-  const spend=customerSpend+ownSpend;
-  const recovered=rec.reduce((a,x)=>a+ccNumber(x.amount),0);
-  const billPaid=bills.reduce((a,x)=>a+ccNumber(x.amount),0);
-  return {spend,customerSpend,ownSpend,recovered,billPaid,outstanding:spend-billPaid,due:Math.max(0,customerSpend-recovered)};
+function tgCCName(value){return String(value||"").normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();}
+function tgCCNames(c){return [c.name,c.customerName,...(Array.isArray(c.previousCustomerNames)?c.previousCustomerNames:[])].map(tgCCName).filter(Boolean);}
+function tgCCCMatch(t,r,customerList){
+ if(!r.customerId||!customerList.some(c=>c.id===r.customerId))return false;
+ if(t.customerId)return t.customerId===r.customerId;
+ const key=tgCCName(t.party),matches=customerList.filter(c=>tgCCNames(c).includes(key));
+ return !!key&&matches.length===1&&matches[0].id===r.customerId;
 }
+function tgCCDate(r){return tgValidDateKey(r.dateKey)||tgValidDateKey(r.date)||tgPaymentDateKey(r.paymentDate)||tgPaymentDateKey(r.createdAt);}
+function tgCCReceiptOK(r){
+ return !!r.id&&!!r.customerId&&tgCCPaise(r.amount)>0&&!!tgCCDate(r)&&!r.applicationId&&r.source!=="customer_service_order"&&!String(r.id).startsWith("serviceApp_");
+}
+function tgCCBefore(a,b){return String(a.date||"").localeCompare(String(b.date||""))||String(a.id||"").localeCompare(String(b.id||""));}
+function tgCCState(txns,recoveries,receipts,customerList){
+ const rows=txns.filter(t=>t.type==="customer"&&t.id&&tgCCPaise(t.amount)>0).slice().sort(tgCCBefore);
+ const due=new Map(rows.map(t=>[t.id,tgCCPaise(t.amount)])),byId=new Map(rows.map(t=>[t.id,t]));
+ const linked=[],issues=[],byReceipt=new Map();
+ // Historical dedicated recovery entries are authoritative for their exact party/card;
+ // apply only to their own customer/card, never offset a different party's outstanding.
+ const pools=new Map();
+ recoveries.forEach(r=>{const k=JSON.stringify([r.party,r.cardId]);pools.set(k,(pools.get(k)||0)+tgCCPaise(r.amount));});
+ rows.forEach(t=>{const k=JSON.stringify([t.party,t.cardId]),p=pools.get(k)||0,applied=Math.min(due.get(t.id),p);due.set(t.id,due.get(t.id)-applied);pools.set(k,p-applied);});
+ const list=receipts.filter(r=>Array.isArray(r.ccRecoveryAllocations)&&r.ccRecoveryAllocations.length).slice().sort((a,b)=>tgCCDate(a).localeCompare(tgCCDate(b))||String(a.id).localeCompare(String(b.id)));
+ for(const r of list){
+  const a=r.ccRecoveryAllocations;
+  const valid=tgCCReceiptOK(r)&&a.length<=100&&new Set(a.map(x=>x?.transactionId)).size===a.length&&a.every(x=>{
+   const t=byId.get(x?.transactionId);
+   return t&&x.cardId===t.cardId&&Number.isSafeInteger(x.amountPaise)&&x.amountPaise>0&&tgCCCMatch(t,r,customerList)&&tgValidDateKey(t.date)&&t.date<=tgCCDate(r);
+  })&&a.reduce((s,x)=>s+x.amountPaise,0)<=tgCCPaise(r.amount);
+  if(!valid){issues.push("Receipt "+r.id+" — card mapping invalid; review");continue;}
+  byReceipt.set(r.id,a.reduce((s,x)=>s+x.amountPaise,0));
+  for(const x of a){
+   const t=byId.get(x.transactionId),n=Math.min(due.get(t.id)||0,x.amountPaise);
+   if(n<x.amountPaise)issues.push("Receipt "+r.id+" — card already recovered / allocation exceeds remaining; review");
+   if(n){due.set(t.id,due.get(t.id)-n);linked.push({receiptId:r.id,transactionId:t.id,cardId:t.cardId,party:t.party||r.customerName,amount:n/100,amountPaise:n,date:tgCCDate(r),mode:r.paymentMode||"-",reference:"Udhar Receipt "+r.id});}
+  }
+ }
+ return {rows,due,linked,issues,byReceipt};
+}
+function tgCCCurrent(){return tgCCState(creditCardTransactions,creditCardRecoveries,customerReceipts,customers);}
+function tgCCCandidates(r,state,customerList){
+ if(!tgCCReceiptOK(r))return [];
+ return state.rows.filter(t=>(state.due.get(t.id)||0)>0&&tgCCCMatch(t,r,customerList)&&tgValidDateKey(t.date)&&t.date<=tgCCDate(r));
+}
+function tgCCAllocated(r){
+ if(!Array.isArray(r.ccRecoveryAllocations))return 0;
+ return r.ccRecoveryAllocations.reduce((s,x)=>s+(Number.isSafeInteger(x?.amountPaise)&&x.amountPaise>0?x.amountPaise:0),0);
+}
+function tgCCMax(r,t,state,customerList){
+ if(!tgCCCandidates(r,state,customerList).some(x=>x.id===t?.id))return 0;
+ return Math.max(0,Math.min(tgCCPaise(r.amount)-tgCCAllocated(r),state.due.get(t.id)||0));
+}
+function tgCCPlan(r,requested,state,customerList){
+ let left=requested;const allocations=[];
+ for(const t of tgCCCandidates(r,state,customerList)){
+  const n=Math.min(left,state.due.get(t.id)||0);
+  if(n>0)allocations.push({transactionId:t.id,cardId:t.cardId,amountPaise:n});
+  left-=n;if(left<=0)break;
+ }
+ if(left>0||allocations.length>100)throw Error("Card allocation exceeds available balance");
+ return allocations;
+}
+function ccTransactionDue(transaction,state=tgCCCurrent()){
+ return transaction.type==="customer"?(state.due.get(transaction.id)||0)/100:0;
+}
+function ccTotals(cardId,state=tgCCCurrent()){
+ const tx=creditCardTransactions.filter(x=>!cardId||x.cardId===cardId),bills=creditCardBillPayments.filter(x=>!cardId||x.cardId===cardId);
+ const rec=creditCardRecoveries.filter(x=>!cardId||x.cardId===cardId);
+ const customerSpend=tx.filter(x=>x.type==="customer").reduce((a,x)=>a+ccNumber(x.amount),0);
+ const ownSpend=tx.filter(x=>x.type!=="customer").reduce((a,x)=>a+ccNumber(x.amount),0);
+ const spend=customerSpend+ownSpend,billPaid=bills.reduce((a,x)=>a+ccNumber(x.amount),0);
+ const linked=state.linked.filter(x=>!cardId||x.cardId===cardId).reduce((s,x)=>s+x.amountPaise,0)/100;
+ const recovered=rec.reduce((a,x)=>a+ccNumber(x.amount),0)+linked;
+ const due=tx.filter(x=>x.type==="customer").reduce((s,x)=>s+(state.due.get(x.id)||0),0)/100;
+ return {spend,customerSpend,ownSpend,recovered,billPaid,outstanding:spend-billPaid,due,linked};
+}
+
+let tgCCLinkBusy=false;
+function tgCCLinkReady(){
+ return tgV4Admin()&&tgAccountingLoaded&&!["customerPayments","creditCardTransactions","creditCardRecoveries","creditCards"].some(n=>tgAccountingMissing.includes(n))&&!tgReminderMissing.includes("customers");
+}
+// New customer receipt: one record, user confirms which portion is the card's existing debt.
+function tgCCNewReceiptAllocations(c,amount,date){
+ if(!tgCCLinkReady()){if(tgV4Admin()&&creditCardTransactions.some(t=>t.type==="customer"&&tgCCCMatch(t,{customerId:c.id},customers))&&!confirm("Credit Card रिकॉर्ड का पूरा मिलान अभी उपलब्ध नहीं है। केवल मूल Receipt सेव करें? बाद में कार्ड से मिलान करें।"))return null;return [];}
+ const r={id:"new_receipt",customerId:c.id,customerName:c.name,amount,dateKey:date};
+ const state=tgCCCurrent(),candidates=tgCCCandidates(r,state,customers);
+ if(!candidates.length)return [];
+ const max=Math.min(tgCCPaise(amount),candidates.reduce((s,t)=>s+(state.due.get(t.id)||0),0));
+ if(max<=0)return [];
+ const raw=window.prompt("इस ग्राहक की Credit Card वसूली भी बाकी है: "+money(candidates.reduce((s,t)=>s+(state.due.get(t.id)||0),0)/100)+"\nइस जमा में कार्ड की उधारी की कितनी राशि शामिल है? सामान्य उधार है तो 0 लिखें।\nअधिकतम: "+money(max/100),String(max/100));
+ if(raw===null)return null;
+ if(!/^\d+(?:\.\d{1,2})?$/.test(raw.trim())){say("कार्ड वसूली राशि सही भरें। Receipt सेव नहीं हुई।",true);return null;}
+ const n=tgCCPaise(raw.trim());
+ if(n>max){say("कार्ड वसूली चयनित जमा/बकाया से अधिक है।",true);return null;}
+ if(!n)return [];
+ const allocations=tgCCPlan(r,n,state,customers);
+ const summary=allocations.map(a=>{const t=state.rows.find(x=>x.id===a.transactionId),card=creditCards.find(x=>x.id===a.cardId);return (card?ccCardLabel(card):a.cardId)+" · "+t.date+" · "+money(a.amountPaise/100)}).join("\n");
+ return window.confirm("इस एक ही Receipt से Credit Card वसूली भी अपडेट होगी।\n"+summary+"\nनई Cash/Bank entry नहीं बनेगी। पुष्टि करें?")?allocations:null;
+}
+function tgCCLinkMessage(msg,bad=false){const el=$("ccLinkMsg");if(el){el.textContent=msg;el.style.color=bad?"#b91c1c":"#15803d";}}
+function tgCCRenderLinkPanel(state=tgCCCurrent()){
+ const box=$("ccReceiptLinkPanel");if(!box)return;
+ const isAdmin=tgV4Admin();box.classList.toggle("hidden",!isAdmin);if(!isAdmin)return;
+ const ready=tgCCLinkReady(),sel=$("ccLinkReceipt"),old=sel.value;
+ const choices=customerReceipts.filter(r=>tgCCReceiptOK(r)&&(tgCCAllocated(r)>0||tgCCCandidates(r,state,customers).length>0)).sort((a,b)=>tgCCDate(b).localeCompare(tgCCDate(a))||String(a.id).localeCompare(String(b.id)));
+ sel.innerHTML='<option value="">उधार बही की जमा रसीद चुनें</option>'+choices.map(r=>{const c=customers.find(x=>x.id===r.customerId),left=Math.max(0,tgCCPaise(r.amount)-tgCCAllocated(r));return '<option value="'+esc(r.id)+'">'+esc(tgCCDate(r)+" · "+(c?.name||r.customerName||"ग्राहक")+" · "+money(r.amount)+" · लिंक शेष "+money(left/100))+'</option>'}).join("");
+ if(choices.some(r=>r.id===old))sel.value=old;
+ const warn=$("ccLinkWarning");warn.textContent=!ready?"कुछ रिकॉर्ड उपलब्ध नहीं हैं; पहले सभी collections / cloud sync जाँचें।":(state.issues.length?state.issues.slice(0,8).join(" | "):"");warn.classList.toggle("hidden",!warn.textContent);
+ tgCCLinkSelection(state,false);
+}
+function tgCCLinkSelection(state=tgCCCurrent(),reset=true){
+ const r=customerReceipts.find(x=>x.id===$("ccLinkReceipt").value),sel=$("ccLinkTxn"),old=sel.value;
+ const candidates=r?tgCCCandidates(r,state,customers):[];
+ sel.innerHTML='<option value="">कार्ड खर्च / बकाया चुनें</option>'+candidates.map(t=>{const card=creditCards.find(x=>x.id===t.cardId);return '<option value="'+esc(t.id)+'">'+esc((card?ccCardLabel(card):t.cardId)+" · "+t.date+" · "+(t.party||"")+" · बाकी "+money((state.due.get(t.id)||0)/100))+'</option>'}).join("");
+ if(candidates.some(t=>t.id===old))sel.value=old;else if(candidates.length===1)sel.value=candidates[0].id;
+ tgCCLinkAmount(state,reset);
+}
+function tgCCLinkAmount(state=tgCCCurrent(),reset=true){
+ const r=customerReceipts.find(x=>x.id===$("ccLinkReceipt").value),t=state.rows.find(x=>x.id===$("ccLinkTxn").value);
+ const max=r&&t?tgCCMax(r,t,state,customers):0;
+ $("ccLinkMax").textContent=r?"रसीद राशि "+money(r.amount)+" · पहले से लिंक "+money(tgCCAllocated(r)/100)+" · इस कार्ड पर अधिकतम "+money(max/100):"पहले जमा रसीद चुनें।";
+ $("ccLinkAmount").max=String(max/100);
+ if(reset||Number($("ccLinkAmount").value)>max/100||!$("ccLinkAmount").value)$("ccLinkAmount").value=max?String(max/100):"";
+ $("ccLinkSave").disabled=!tgCCLinkReady()||tgCCLinkBusy||!max;
+ $("ccLinkUndo").disabled=!tgCCLinkReady()||tgCCLinkBusy||!r||!tgCCAllocated(r);
+}
+async function tgCCFresh(){
+ const data=await Promise.all(["customers","creditCardTransactions","creditCardRecoveries","customerPayments"].map(n=>getDocsFromServer(collection(db,n))));
+ const [cs,tx,rs,ps]=data.map(s=>s.docs.map(d=>({id:d.id,...d.data()})));
+ return {cs,tx,rs,ps,state:tgCCState(tx,rs,ps,cs)};
+}
+async function tgCCSaveLink(){
+ if(!tgCCLinkReady()||tgCCLinkBusy)return;
+ const rid=$("ccLinkReceipt").value,tid=$("ccLinkTxn").value,n=tgCCPaise($("ccLinkAmount").value);
+ if(!rid||!tid||!n){tgCCLinkMessage("रसीद, कार्ड खर्च और सही राशि चुनें।",true);return;}
+ tgCCLinkBusy=true;$("ccLinkSave").disabled=true;$("ccLinkUndo").disabled=true;
+ let saved=false;
+ try{
+  const fresh=await tgCCFresh(),r=fresh.ps.find(x=>x.id===rid),t=fresh.tx.find(x=>x.id===tid);
+  if(!r||!t||n>tgCCMax(r,t,fresh.state,fresh.cs))throw Error("रसीद या कार्ड बकाया बदल गया है। Refresh करें।");
+  if(!confirm("पहले से जमा "+money(n/100)+" को "+t.party+" की कार्ड वसूली से मिलाना है?\nCash/Bank और मूल Receipt में राशि दोबारा नहीं जुड़ेगी।"))return;
+  const old=Array.isArray(r.ccRecoveryAllocations)?r.ccRecoveryAllocations:[];
+  const arr=old.map(x=>({...x})),found=arr.find(x=>x.transactionId===tid);
+  if(found)found.amountPaise+=n;else arr.push({transactionId:tid,cardId:t.cardId,amountPaise:n});
+  if(arr.length>100)throw Error("बहुत अधिक mapping entries");
+  const ref=doc(db,"customerPayments",rid),tr=doc(db,"creditCardTransactions",tid),cr=doc(db,"customers",r.customerId);
+  await runTransaction(db,async tx=>{
+   const [snap,ts,cs]=await Promise.all([tx.get(ref),tx.get(tr),tx.get(cr)]);
+   if(!snap.exists()||!ts.exists()||!cs.exists())throw Error("Source record no longer exists");
+   const current={id:rid,...snap.data()},currentT={id:tid,...ts.data()};
+   if(current.customerId!==r.customerId||tgCCPaise(current.amount)!==tgCCPaise(r.amount)||tgCCDate(current)!==tgCCDate(r)||JSON.stringify(current.ccRecoveryAllocations||[])!==JSON.stringify(old)||currentT.cardId!==t.cardId||currentT.type!=="customer"||tgCCPaise(currentT.amount)!==tgCCPaise(t.amount)||currentT.date!==t.date||currentT.party!==t.party||currentT.customerId!==t.customerId)throw Error("Source changed; refresh and retry");
+   if(!tgCCCMatch(currentT,current,fresh.cs.map(c=>c.id===r.customerId?{...cs.data(),id:cs.id}:c)))throw Error("Customer identity mismatch");
+   tx.update(ref,{ccRecoveryAllocations:arr,ccRecoveryLinkVersion:1,ccRecoveryLinkedAt:serverTimestamp(),ccRecoveryLinkedBy:auth.currentUser.uid});
+  });
+  saved=true;await load();tgCCLinkMessage("वसूली मिलान सफल। पुरानी रसीद वही है; Credit Card बाकी अपडेट हो गया।");
+ }catch(e){tgCCLinkMessage(saved?"मिलान सेव हुआ; पेज Refresh करें। दोबारा राशि न जोड़ें।":("मिलान नहीं हुआ: "+e.message),true);}
+ finally{tgCCLinkBusy=false;tgCCLinkAmount(tgCCCurrent(),false);}
+}
+async function tgCCUndoLink(){
+ if(!tgCCLinkReady()||tgCCLinkBusy)return;
+ const rid=$("ccLinkReceipt").value,r=customerReceipts.find(x=>x.id===rid);if(!r||!tgCCAllocated(r))return;
+ if(!confirm("इस रसीद का पूरा कार्ड मिलान हटाएँ? मूल Receipt या Cash/Bank entry नहीं हटेगी।"))return;
+ tgCCLinkBusy=true;$("ccLinkSave").disabled=true;$("ccLinkUndo").disabled=true;let saved=false;
+ try{
+  const ref=doc(db,"customerPayments",rid);
+  await runTransaction(db,async tx=>{const s=await tx.get(ref);if(!s.exists()||JSON.stringify(s.data().ccRecoveryAllocations||[])!==JSON.stringify(r.ccRecoveryAllocations||[]))throw Error("Receipt changed; refresh first");tx.update(ref,{ccRecoveryAllocations:[],ccRecoveryLinkVersion:1,ccRecoveryLinkedAt:serverTimestamp(),ccRecoveryLinkedBy:auth.currentUser.uid});});
+  saved=true;await load();tgCCLinkMessage("कार्ड मिलान हटाया गया। मूल Receipt सुरक्षित है।");
+ }catch(e){tgCCLinkMessage(saved?"मिलान हट गया; Refresh करें।":e.message,true);}
+ finally{tgCCLinkBusy=false;tgCCLinkAmount(tgCCCurrent(),false);}
+}
+
 function renderCreditCards(){
   const cardOpts=creditCards.map(c=>`<option value="${esc(c.id)}">${esc(ccCardLabel(c))}</option>`).join("");
   const voucherCard=$("vCard");if(voucherCard){const selected=voucherCard.value;voucherCard.innerHTML='<option value="">कार्ड चुनें</option>'+cardOpts;if(creditCards.some(c=>c.id===selected))voucherCard.value=selected;}
@@ -3246,7 +3416,8 @@ function renderCreditCards(){
   ["saleCreditCard","purchaseCreditCard"].forEach(id=>{const el=$(id);if(!el)return;const v=el.value;el.innerHTML='<option value="">कार्ड चुनें</option>'+cardOpts;if(v&&creditCards.some(c=>c.id===v))el.value=v;});
   const partyNames=[...new Set(creditCardTransactions.filter(x=>x.type==="customer").map(x=>x.party).filter(Boolean))];
   const recoverySelect=$("ccRecoveryParty");if(recoverySelect){const v=recoverySelect.value;recoverySelect.innerHTML='<option value="">ग्राहक चुनें</option>'+partyNames.map(n=>`<option>${esc(n)}</option>`).join("");if(partyNames.includes(v))recoverySelect.value=v;}
-  const totals=ccTotals();
+  const ccState=tgCCCurrent(),totals=ccTotals(undefined,ccState);
+  tgCCRenderLinkPanel(ccState);
   $("ccTotalSpend").textContent=money(totals.spend);
   $("ccTotalCustomerSpend").textContent=money(totals.customerSpend);
   $("ccTotalOwnSpend").textContent=money(totals.ownSpend);
@@ -3254,9 +3425,9 @@ function renderCreditCards(){
   $("ccTotalDue").textContent=money(totals.due);
   $("ccTotalBillPaid").textContent=money(totals.billPaid);
   $("ccTotalOutstanding").textContent=money(totals.outstanding);
-  $("ccCardRows").innerHTML=creditCards.map(c=>{const t=ccTotals(c.id);return `<tr><td><b>${esc(c.bank)} •••• ${esc(c.last4)}</b></td><td>${money(t.customerSpend)}</td><td>${money(t.ownSpend)}</td><td>${money(t.spend)}</td><td>${money(t.recovered)}</td><td><b>${money(t.due)}</b></td><td>${money(t.billPaid)}</td><td><b>${money(t.outstanding)}</b></td></tr>`}).join("")||'<tr><td colspan="8">कार्ड सूची उपलब्ध नहीं।</td></tr>';
-  $("ccTxnRows").innerHTML=creditCardTransactions.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(x=>{const card=creditCards.find(c=>c.id===x.cardId);const due=ccTransactionDue(x);return `<tr><td>${esc(x.date||"-")}</td><td>${esc(card?ccCardLabel(card):x.cardLabel||"-")}</td><td>${x.type==="customer"?"ग्राहक भुगतान":"मेरा खर्च"}</td><td>${esc(x.party||x.note||"-")}</td><td>${money(x.amount)}</td><td>${x.type==="customer"?money(due):"—"}</td><td>${esc(x.reference||"-")}</td></tr>`}).join("")||'<tr><td colspan="7">अभी कोई कार्ड लेन-देन नहीं है।</td></tr>';
-  $("ccRecoveryRows").innerHTML=creditCardRecoveries.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(x=>`<tr><td>${esc(x.date||"-")}</td><td>${esc(x.party||"-")}</td><td>${money(x.amount)}</td><td>${esc(x.mode||"-")}</td><td>${esc(x.reference||"-")}</td></tr>`).join("")||'<tr><td colspan="5">अभी कोई वसूली दर्ज नहीं है।</td></tr>';
+  $("ccCardRows").innerHTML=creditCards.map(c=>{const t=ccTotals(c.id,ccState);return `<tr><td><b>${esc(c.bank)} •••• ${esc(c.last4)}</b></td><td>${money(t.customerSpend)}</td><td>${money(t.ownSpend)}</td><td>${money(t.spend)}</td><td>${money(t.recovered)}</td><td><b>${money(t.due)}</b></td><td>${money(t.billPaid)}</td><td><b>${money(t.outstanding)}</b></td></tr>`}).join("")||'<tr><td colspan="8">कार्ड सूची उपलब्ध नहीं।</td></tr>';
+  $("ccTxnRows").innerHTML=creditCardTransactions.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(x=>{const card=creditCards.find(c=>c.id===x.cardId);const due=ccTransactionDue(x,ccState);return `<tr><td>${esc(x.date||"-")}</td><td>${esc(card?ccCardLabel(card):x.cardLabel||"-")}</td><td>${x.type==="customer"?"ग्राहक भुगतान":"मेरा खर्च"}</td><td>${esc(x.party||x.note||"-")}</td><td>${money(x.amount)}</td><td>${x.type==="customer"?money(due):"—"}</td><td>${esc(x.reference||"-")}</td></tr>`}).join("")||'<tr><td colspan="7">अभी कोई कार्ड लेन-देन नहीं है।</td></tr>';
+  $("ccRecoveryRows").innerHTML=[...creditCardRecoveries,...ccState.linked].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(x=>`<tr><td>${esc(x.date||"-")}</td><td>${esc(x.party||"-")}</td><td>${money(x.amount)}</td><td>${esc(x.mode||"-")}</td><td>${esc(x.reference||"-")}</td></tr>`).join("")||'<tr><td colspan="5">अभी कोई वसूली दर्ज नहीं है।</td></tr>';
   $("ccBillRows").innerHTML=creditCardBillPayments.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(x=>{const c=creditCards.find(z=>z.id===x.cardId);return `<tr><td>${esc(x.date||"-")}</td><td>${esc(c?ccCardLabel(c):x.cardLabel||"-")}</td><td>${money(x.amount)}</td><td>${esc(x.mode||"-")}</td><td>${esc(x.reference||"-")}</td></tr>`}).join("")||'<tr><td colspan="5">अभी कोई बिल भुगतान दर्ज नहीं है।</td></tr>';
 }
 async function initCreditCards(){
@@ -3271,7 +3442,8 @@ async function saveCreditCardTransaction(){
   const cardId=$("ccCard").value,type=$("ccType").value,party=$("ccParty").value.trim(),amount=Number($("ccAmount").value),date=$("ccDate").value;
   if(!cardId||!date||!Number.isFinite(amount)||amount<=0||!party){say("कार्ड, तारीख, विवरण और सही राशि भरें।",true);return}
   const card=creditCards.find(c=>c.id===cardId);
-  try{await addDoc(collection(db,"creditCardTransactions"),{cardId,cardLabel:ccCardLabel(card),bank:card.bank,last4:card.last4,type,party,amount,serviceCharge:0,reference:$("ccReference").value.trim(),note:$("ccNote").value.trim(),date,ownerUid:auth.currentUser?.uid||"",createdAt:serverTimestamp()});
+  const matches=type==="customer"?customers.filter(c=>tgCCNames(c).includes(tgCCName(party))):[];
+  try{await addDoc(collection(db,"creditCardTransactions"),{cardId,cardLabel:ccCardLabel(card),bank:card.bank,last4:card.last4,type,party,...(matches.length===1?{customerId:matches[0].id}:{}),amount,serviceCharge:0,reference:$("ccReference").value.trim(),note:$("ccNote").value.trim(),date,ownerUid:auth.currentUser?.uid||"",createdAt:serverTimestamp()});
     $("ccAmount").value="";$("ccParty").value="";$("ccReference").value="";$("ccNote").value="";say("Credit Card लेन-देन सेव हो गया। कमीशन ₹0 रखा गया है।");await load();
   }catch(e){say("लेन-देन सेव नहीं हुआ: "+e.message,true)}
 }
@@ -3279,8 +3451,10 @@ async function saveCreditCardRecovery(){
   if(currentUserRole!=="admin"&&!hasModuleAccess("creditCards","manage")){say("आपको अनुमति नहीं है।",true);return}
   const party=$("ccRecoveryParty").value,cardId=$("ccRecoveryCard").value,amount=Number($("ccRecoveryAmount").value),date=$("ccRecoveryDate").value;
   if(!party||!cardId||!date||!Number.isFinite(amount)||amount<=0){say("ग्राहक, कार्ड, तारीख और सही वसूली राशि भरें।",true);return}
-  const pending=creditCardTransactions.filter(x=>x.type==="customer"&&x.party===party&&x.cardId===cardId).reduce((a,x)=>a+ccNumber(x.amount),0)-creditCardRecoveries.filter(x=>x.party===party&&x.cardId===cardId).reduce((a,x)=>a+ccNumber(x.amount),0);
+  const state=tgCCCurrent();
+  const pending=creditCardTransactions.filter(x=>x.type==="customer"&&x.party===party&&x.cardId===cardId).reduce((a,x)=>a+ccTransactionDue(x,state),0);
   if(amount>pending+0.001){say("वसूली राशि ग्राहक के बाकी बकाये से अधिक है। बाकी: "+money(Math.max(0,pending)),true);return}
+  if(!confirm("क्या यह नया वास्तविक भुगतान है? यदि राशि पहले ही उधार बही में जमा है, तो वसूली दोबारा न दर्ज करें; पुरानी रसीद से मिलान करें।"))return;
   try{await addDoc(collection(db,"creditCardRecoveries"),{party,cardId,amount,date,mode:$("ccRecoveryMode").value,reference:$("ccRecoveryRef").value.trim(),createdAt:serverTimestamp(),ownerUid:auth.currentUser?.uid||""});$("ccRecoveryAmount").value="";$("ccRecoveryRef").value="";say("ग्राहक की वसूली सेव हो गई।");await load()}catch(e){say("वसूली सेव नहीं हुई: "+e.message,true)}
 }
 async function saveCreditCardBill(){
@@ -3933,7 +4107,8 @@ async function recordCustomerPayment(customerId){
 
   try{
 
-    await addDoc(collection(db,"customerPayments"),{customerId,customerName:c.name,amount,paymentMode:mode,dateKey:dateKey(),paymentDate:serverTimestamp(),createdAt:serverTimestamp(),source:"customer_page",note:"Customer account receipt"});
+    const receiptDate=dateKey(),ccLinks=tgCCNewReceiptAllocations(c,amount,receiptDate);if(ccLinks===null)return;
+    await addDoc(collection(db,"customerPayments"),{customerId,customerName:c.name,amount,paymentMode:mode,dateKey:receiptDate,paymentDate:serverTimestamp(),createdAt:serverTimestamp(),source:"customer_page",note:"Customer account receipt",...(ccLinks.length?{ccRecoveryAllocations:ccLinks,ccRecoveryLinkVersion:1}: {})});
 
     await load();
 
@@ -3995,7 +4170,8 @@ $("saveReceipt").onclick=async()=>{
 
       const due=Math.max(0,gross-paid);if(amount>due){say("जमा राशि बकाया से अधिक है। वर्तमान बकाया: "+money(due),true);return}
 
-      await addDoc(collection(db,"customerPayments"),{customerId:id,customerName:c.name,amount,paymentMode:mode,dateKey:dateKey(),paymentDate:serverTimestamp(),createdAt:serverTimestamp()});
+      const receiptDate=dateKey(),ccLinks=tgCCNewReceiptAllocations(c,amount,receiptDate);if(ccLinks===null)return;
+      await addDoc(collection(db,"customerPayments"),{customerId:id,customerName:c.name,amount,paymentMode:mode,dateKey:receiptDate,paymentDate:serverTimestamp(),createdAt:serverTimestamp(),...(ccLinks.length?{ccRecoveryAllocations:ccLinks,ccRecoveryLinkVersion:1}: {})});
 
       $("receiptAmount").value="";await load();say("Customer का भुगतान खाते में जमा हो गया।");
 
@@ -5312,6 +5488,10 @@ $('printLoanLedger')?.addEventListener('click',()=>{
 // ================= CREDIT CARD ACCOUNTING EVENTS =================
 $("ccSaveTransaction")?.addEventListener("click",saveCreditCardTransaction);
 $("ccSaveRecovery")?.addEventListener("click",saveCreditCardRecovery);
+$("ccLinkReceipt")?.addEventListener("change",()=>tgCCLinkSelection());
+$("ccLinkTxn")?.addEventListener("change",()=>tgCCLinkAmount());
+$("ccLinkSave")?.addEventListener("click",tgCCSaveLink);
+$("ccLinkUndo")?.addEventListener("click",tgCCUndoLink);
 $("ccSaveBill")?.addEventListener("click",saveCreditCardBill);
 $("ccType")?.addEventListener("change",()=>{$("ccTxnMsg").textContent=$("ccType").value==="customer"?"ग्राहक के लिए भुगतान: पूरी राशि ग्राहक से वसूल होगी; Service Charge ₹0।":"आपका निजी / व्यवसायिक खर्च: ग्राहक से वसूली नहीं बनेगी; Service Charge ₹0।"});
 // ================= END CREDIT CARD ACCOUNTING =================
